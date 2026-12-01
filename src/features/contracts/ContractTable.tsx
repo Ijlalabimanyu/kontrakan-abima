@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { message, Popconfirm, Space } from "antd";
 import { Plus, Eye, Pencil, CheckCircle2, XCircle } from "lucide-react";
-import { Button, Card, EmptyState } from "@/components/ui";
+import { Button, Card, EmptyState, Tooltip } from "@/components/ui";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 
@@ -187,23 +187,27 @@ export default function ContractTable({
       width: 240,
       render: (_, record) => (
         <Space>
-          <Button
-            size="small"
-            variant="ghost"
-            onClick={() => handleDetail(record)}
-          >
-            <Eye size={16} />
-          </Button>
+          <Tooltip title="Detail">
+            <Button
+              size="small"
+              variant="ghost"
+              onClick={() => handleDetail(record)}
+            >
+              <Eye size={16} />
+            </Button>
+          </Tooltip>
 
           {record.status === "ACTIVE" && (
             <>
-              <Button
-                size="small"
-                variant="ghost"
-                onClick={() => handleEdit(record)}
-              >
-                <Pencil size={16} />
-              </Button>
+              <Tooltip title="Edit">
+                <Button
+                  size="small"
+                  variant="ghost"
+                  onClick={() => handleEdit(record)}
+                >
+                  <Pencil size={16} />
+                </Button>
+              </Tooltip>
 
               <Popconfirm
                 title="Selesaikan kontrak"
@@ -212,9 +216,11 @@ export default function ContractTable({
                 cancelText="Batal"
                 onConfirm={() => handleStatusChange(record.id, "COMPLETE")}
               >
-                <Button size="small" variant="ghost" disabled={isPending}>
-                  <CheckCircle2 size={16} />
-                </Button>
+                <Tooltip title="Selesaikan">
+                  <Button size="small" variant="ghost" disabled={isPending}>
+                    <CheckCircle2 size={16} />
+                  </Button>
+                </Tooltip>
               </Popconfirm>
 
               <Popconfirm
@@ -225,14 +231,16 @@ export default function ContractTable({
                 okButtonProps={{ danger: true }}
                 onConfirm={() => handleStatusChange(record.id, "CANCEL")}
               >
-                <Button
-                  variant="ghost"
-                  size="small"
-                  disabled={isPending}
-                  className="text-danger! hover:bg-danger-soft!"
-                >
-                  <XCircle size={16} />
-                </Button>
+                <Tooltip title="Batalkan">
+                  <Button
+                    variant="ghost"
+                    size="small"
+                    disabled={isPending}
+                    className="text-danger! hover:bg-danger-soft!"
+                  >
+                    <XCircle size={16} />
+                  </Button>
+                </Tooltip>
               </Popconfirm>
             </>
           )}

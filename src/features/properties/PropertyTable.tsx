@@ -4,7 +4,13 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import { message, Modal, Typography } from "antd";
-import { Button, Card, ConfirmDialog, EmptyState } from "@/components/ui";
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  Tooltip,
+} from "@/components/ui";
 import { DataTable, TablePagination, TableToolbar } from "@/components/tables";
 import {
   PropertyFormValues,
@@ -214,24 +220,28 @@ export default function PropertyTable({ properties }: PropertyTableProps) {
       align: "center",
       render: (_, record) => (
         <div className="flex items-center justify-center gap-1">
-          <Button
-            variant="ghost"
-            size="small"
-            icon={<EditOutlined />}
-            aria-label={`Edit ${record.name}`}
-            disabled={formLoading || deletingPropertyId !== null}
-            onClick={() => handleEdit(record)}
-          />
+          <Tooltip title="Edit">
+            <Button
+              variant="ghost"
+              size="small"
+              icon={<EditOutlined />}
+              aria-label={`Edit ${record.name}`}
+              disabled={formLoading || deletingPropertyId !== null}
+              onClick={() => handleEdit(record)}
+            />
+          </Tooltip>
 
-          <Button
-            variant="ghost"
-            size="small"
-            icon={<DeleteOutlined />}
-            className="text-danger! hover:bg-danger-soft!"
-            aria-label={`Hapus ${record.name}`}
-            disabled={formLoading || deletingPropertyId !== null}
-            onClick={() => setDeleteTarget(record)}
-          />
+          <Tooltip title="Hapus">
+            <Button
+              variant="ghost"
+              size="small"
+              icon={<DeleteOutlined />}
+              className="text-danger! hover:bg-danger-soft!"
+              aria-label={`Hapus ${record.name}`}
+              disabled={formLoading || deletingPropertyId !== null}
+              onClick={() => setDeleteTarget(record)}
+            />
+          </Tooltip>
         </div>
       ),
     },

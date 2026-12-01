@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Eye, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
-import { Button, Card, EmptyState } from "@/components/ui";
+import { Button, Card, EmptyState, Tooltip } from "@/components/ui";
 import { DataTable, TablePagination, TableToolbar } from "@/components/tables";
 
 import type {
@@ -20,6 +20,7 @@ import PaymentDetailModal from "./PaymentDetailModal";
 import PaymentCard from "./PaymentCard";
 
 import { CurrencyFormatter } from "@/lib/utils";
+import { EyeOutlined } from "@ant-design/icons";
 
 interface PaymentTableProps {
   payments: PaymentModel[];
@@ -155,9 +156,14 @@ export default function PaymentTable({
       width: 100,
       fixed: "right",
       render: (_, record) => (
-        <Button variant="ghost" onClick={() => setSelectedPayment(record)}>
-          <Eye size={16} />
-        </Button>
+        <Tooltip title="Detail">
+          <Button
+            size="small"
+            icon={<EyeOutlined />}
+            variant="ghost"
+            onClick={() => setSelectedPayment(record)}
+          />
+        </Tooltip>
       ),
     },
   ];

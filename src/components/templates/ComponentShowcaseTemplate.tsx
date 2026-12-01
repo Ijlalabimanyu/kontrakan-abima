@@ -57,7 +57,7 @@ export default function ComponentShowcaseTemplate() {
           </h1>
 
           <p className="text-sm text-muted">
-            Preview seluruh global components Kontrakan Abima.
+            Preview seluruh global components RUMAIO.
           </p>
         </section>
 

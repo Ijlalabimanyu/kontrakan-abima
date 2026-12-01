@@ -9,7 +9,22 @@ async function FinanceContent() {
 
   const data = await getFinancePageData();
 
-  return <FinancePage data={data} />;
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">
+          Manajemen Keuangan
+        </h1>
+
+        <p className="mt-1 text-sm text-muted">
+          Pantau pemasukan, pengeluaran, keuntungan bersih, dan piutang
+          kontrakan.
+        </p>
+      </div>
+
+      <FinancePage data={data} />
+    </div>
+  );
 }
 
 export default function FinanceRoute() {

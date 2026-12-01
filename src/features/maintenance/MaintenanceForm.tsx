@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect } from "react";
-import { Button, DatePicker, Form, Input, Modal, Select } from "antd";
+import { useTransition } from "react";
+import { Form, message } from "antd";
 import dayjs from "dayjs";
-
+import {
+  Button,
+  DatePicker,
+  Input,
+  Modal,
+  Select,
+  TextArea,
+} from "@/components/ui";
 import type {
   MaintenanceFormValues,
   MaintenanceModel,
@@ -15,98 +22,124 @@ import {
   updateMaintenance,
 } from "@/services/maintenance/actions";
 
-const { TextArea } = Input;
-
-interface Props {
+interface MaintenanceFormProps {
   open: boolean;
-  onClose: () => void;
-  onSuccess: () => void;
+  maintenance: MaintenanceModel | null;
   properties: MaintenancePropertyOption[];
   rooms: MaintenanceRoomOption[];
-  initialData?: MaintenanceModel | null;
+  onClose: () => void;
+  onSuccess: () => void;
 }
 
-export default function MaintenanceForm({
-  open,
-  onClose,
-  onSuccess,
+interface MaintenanceFormInput {
+  property_id: string;
+  room_id: string;
+  title: string;
+  description: string;
+  category: MaintenanceFormValues["category"];
+  priority: MaintenanceFormValues["priority"];
+  scheduled_date: dayjs.Dayjs | null;
+}
+
+interface MaintenanceFormContentProps {
+  maintenance: MaintenanceModel | null;
+  properties: MaintenancePropertyOption[];
+  rooms: MaintenanceRoomOption[];
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+const MaintenanceFormContent = ({
+  maintenance,
   properties,
   rooms,
-  initialData,
-}: Props) {
-  const [form] = Form.useForm();
+  onClose,
+  onSuccess,
+}: MaintenanceFormContentProps) => {
+  const [form] = Form.useForm<MaintenanceFormInput>();
+  const [isPending, startTransition] = useTransition();
+  const [messageApi, contextHolder] = message.useMessage();
+
   const propertyId = Form.useWatch("property_id", form);
 
-  useEffect(() => {
-    if (!open) return;
+  const availableRooms = rooms.filter(
+    (room) => room.property_id === propertyId,
+  );
 
-    form.resetFields();
-    if (initialData) {
-      form.setFieldsValue({
-        property_id: initialData.property_id,
-        room_id: initialData.room_id ?? "",
-        title: initialData.title,
-        description: initialData.description,
-        category: initialData.category,
-        priority: initialData.priority,
-        scheduled_date: initialData.scheduled_date
-          ? dayjs(initialData.scheduled_date)
-          : null,
-      });
-    }
-  }, [open, initialData, form]);
+  const initialValues: Partial<MaintenanceFormInput> = {
+    property_id: maintenance?.property_id ?? undefined,
+    room_id: maintenance?.room_id ?? "",
+    title: maintenance?.title ?? "",
+    description: maintenance?.description ?? "",
+    category: maintenance?.category ?? "OTHER",
+    priority: maintenance?.priority ?? "MEDIUM",
+    scheduled_date: maintenance?.scheduled_date
+      ? dayjs(maintenance.scheduled_date)
+      : null,
+  };
 
-  const handleSubmit = async (values: Record<string, unknown>) => {
+  const handleSubmit = (values: MaintenanceFormInput) => {
     const payload: MaintenanceFormValues = {
-      property_id: values.property_id as string,
-      room_id: (values.room_id as string) || "",
-      title: values.title as string,
-      description: values.description as string,
-      category: values.category as MaintenanceFormValues["category"],
-      priority: values.priority as MaintenanceFormValues["priority"],
+      property_id: values.property_id,
+      room_id: values.room_id || "",
+      title: values.title.trim(),
+      description: values.description.trim(),
+      category: values.category,
+      priority: values.priority,
       scheduled_date: values.scheduled_date
-        ? (values.scheduled_date as dayjs.Dayjs).format("YYYY-MM-DD")
+        ? values.scheduled_date.format("YYYY-MM-DD")
         : null,
     };
-    const result = initialData
-      ? await updateMaintenance(initialData.id, payload)
-      : await createMaintenance(payload);
 
-    if (!result.success) {
-      Modal.error({ title: "Gagal", content: result.message });
-      return;
-    }
+    startTransition(async () => {
+      try {
+        const result = maintenance
+          ? await updateMaintenance(maintenance.id, payload)
+          : await createMaintenance(payload);
 
-    Modal.success({ title: "Berhasil", content: result.message });
-    onSuccess();
-    onClose();
+        if (!result.success) {
+          messageApi.error(result.message);
+          return;
+        }
+
+        messageApi.success(result.message);
+        form.resetFields();
+        onSuccess();
+      } catch {
+        messageApi.error("Terjadi kesalahan saat menyimpan maintenance.");
+      }
+    });
   };
 
   return (
-    <Modal
-      title={initialData ? "Edit Maintenance" : "Buat Laporan Maintenance"}
-      open={open}
-      onCancel={onClose}
-      footer={null}
-      destroyOnClose
-      width={650}
-    >
-      <Form
+    <>
+      {contextHolder}
+
+      <Form<MaintenanceFormInput>
         form={form}
         layout="vertical"
+        initialValues={initialValues}
         onFinish={handleSubmit}
-        initialValues={{ room_id: "", priority: "MEDIUM" }}
+        requiredMark="optional"
+        disabled={isPending}
       >
         <Form.Item
           name="property_id"
           label="Properti"
-          rules={[{ required: true, message: "Pilih properti" }]}
+          rules={[
+            {
+              required: true,
+              message: "Properti wajib dipilih.",
+            },
+          ]}
         >
           <Select
+            showSearch
+            optionFilterProp="label"
             placeholder="Pilih properti"
-            options={properties.map((item) => ({
-              label: item.name,
-              value: item.id,
+            options={properties.map((property) => ({
+              label: property.name,
+              value: property.id,
             }))}
             onChange={() => form.setFieldValue("room_id", "")}
           />
@@ -115,23 +148,35 @@ export default function MaintenanceForm({
         <Form.Item name="room_id" label="Kamar (opsional)">
           <Select
             allowClear
+            showSearch
+            optionFilterProp="label"
             disabled={!propertyId}
             placeholder={
               propertyId ? "Pilih kamar" : "Pilih properti terlebih dahulu"
             }
-            options={rooms
-              .filter((room) => room.property_id === propertyId)
-              .map((room) => ({ label: room.room_number, value: room.id }))}
+            options={availableRooms.map((room) => ({
+              label: `Kamar ${room.room_number}`,
+              value: room.id,
+            }))}
           />
         </Form.Item>
 
         <Form.Item
           name="title"
-          label="Judul"
+          label="Judul Maintenance"
           rules={[
-            { required: true, message: "Judul wajib diisi" },
-            { min: 3, message: "Minimal 3 karakter" },
-            { max: 150, message: "Maksimal 150 karakter" },
+            {
+              required: true,
+              message: "Judul wajib diisi.",
+            },
+            {
+              min: 3,
+              message: "Minimal 3 karakter.",
+            },
+            {
+              max: 150,
+              message: "Maksimal 150 karakter.",
+            },
           ]}
         >
           <Input placeholder="Contoh: AC kamar 02 tidak dingin" />
@@ -141,58 +186,154 @@ export default function MaintenanceForm({
           name="description"
           label="Deskripsi"
           rules={[
-            { required: true, message: "Deskripsi wajib diisi" },
-            { min: 5, message: "Minimal 5 karakter" },
+            {
+              required: true,
+              message: "Deskripsi wajib diisi.",
+            },
+            {
+              min: 5,
+              message: "Minimal 5 karakter.",
+            },
           ]}
         >
-          <TextArea rows={4} placeholder="Jelaskan kerusakan..." />
-        </Form.Item>
-
-        <Form.Item
-          name="category"
-          label="Kategori"
-          rules={[{ required: true, message: "Pilih kategori" }]}
-        >
-          <Select
-            placeholder="Pilih kategori"
-            options={[
-              { label: "Elektrikal", value: "ELECTRICAL" },
-              { label: "Plumbing", value: "PLUMBING" },
-              { label: "AC", value: "AC" },
-              { label: "Furniture", value: "FURNITURE" },
-              { label: "Bangunan", value: "BUILDING" },
-              { label: "Internet", value: "INTERNET" },
-              { label: "Lainnya", value: "OTHER" },
-            ]}
+          <TextArea
+            rows={4}
+            placeholder="Jelaskan kerusakan atau pekerjaan yang perlu dilakukan..."
           />
         </Form.Item>
 
-        <Form.Item
-          name="priority"
-          label="Prioritas"
-          rules={[{ required: true, message: "Pilih prioritas" }]}
-        >
-          <Select
-            options={[
-              { label: "Rendah", value: "LOW" },
-              { label: "Sedang", value: "MEDIUM" },
-              { label: "Tinggi", value: "HIGH" },
-              { label: "Urgent", value: "URGENT" },
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Form.Item
+            name="category"
+            label="Kategori"
+            rules={[
+              {
+                required: true,
+                message: "Kategori wajib dipilih.",
+              },
             ]}
+          >
+            <Select
+              placeholder="Pilih kategori"
+              options={[
+                { label: "Elektrikal", value: "ELECTRICAL" },
+                { label: "Plumbing", value: "PLUMBING" },
+                { label: "AC", value: "AC" },
+                { label: "Furniture", value: "FURNITURE" },
+                { label: "Bangunan", value: "BUILDING" },
+                { label: "Internet", value: "INTERNET" },
+                { label: "Lainnya", value: "OTHER" },
+              ]}
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="priority"
+            label="Prioritas"
+            rules={[
+              {
+                required: true,
+                message: "Prioritas wajib dipilih.",
+              },
+            ]}
+          >
+            <Select
+              placeholder="Pilih prioritas"
+              options={[
+                { label: "Rendah", value: "LOW" },
+                { label: "Sedang", value: "MEDIUM" },
+                { label: "Tinggi", value: "HIGH" },
+                { label: "Urgent", value: "URGENT" },
+              ]}
+            />
+          </Form.Item>
+        </div>
+
+        <Form.Item name="scheduled_date" label="Tanggal Rencana Pengerjaan">
+          <DatePicker
+            className="w-full!"
+            format="DD MMM YYYY"
+            placeholder="Pilih tanggal pengerjaan"
+            allowClear
           />
         </Form.Item>
 
-        <Form.Item name="scheduled_date" label="Tanggal rencana pengerjaan">
-          <DatePicker className="w-full" format="DD MMM YYYY" />
-        </Form.Item>
+        <div className="flex flex-col-reverse gap-2 border-t border-[#E6E3D9] pt-4 sm:flex-row sm:justify-end">
+          <Button
+            variant="outline"
+            block
+            className="sm:w-auto!"
+            disabled={isPending}
+            onClick={onClose}
+          >
+            Batal
+          </Button>
 
-        <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Batal</Button>
-          <Button type="primary" htmlType="submit">
-            {initialData ? "Simpan Perubahan" : "Buat Laporan"}
+          <Button
+            variant="primary"
+            htmlType="submit"
+            loading={isPending}
+            block
+            className="sm:w-auto!"
+          >
+            {maintenance ? "Simpan Perubahan" : "Buat Laporan"}
           </Button>
         </div>
       </Form>
+    </>
+  );
+};
+
+export default function MaintenanceForm({
+  open,
+  maintenance,
+  properties,
+  rooms,
+  onClose,
+  onSuccess,
+}: MaintenanceFormProps) {
+  const isEditing = Boolean(maintenance);
+
+  return (
+    <Modal
+      open={open}
+      title={
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-foreground">
+            {isEditing ? "Edit Maintenance" : "Buat Laporan Maintenance"}
+          </h2>
+
+          <p className="text-xs font-normal text-muted">
+            {isEditing
+              ? "Perbarui informasi laporan maintenance."
+              : "Lengkapi informasi untuk membuat laporan maintenance baru."}
+          </p>
+        </div>
+      }
+      width="min(600px, calc(100vw - 32px))"
+      centered
+      footer={null}
+      destroyOnHidden
+      closable
+      onCancel={onClose}
+      styles={{
+        body: {
+          maxHeight: "calc(100dvh - 180px)",
+          overflowY: "auto",
+          paddingTop: 20,
+        },
+      }}
+    >
+      {open && (
+        <MaintenanceFormContent
+          key={maintenance?.id ?? "new-maintenance"}
+          maintenance={maintenance}
+          properties={properties}
+          rooms={rooms}
+          onClose={onClose}
+          onSuccess={onSuccess}
+        />
+      )}
     </Modal>
   );
 }

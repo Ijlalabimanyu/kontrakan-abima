@@ -1,126 +1,227 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Button,
-  Popconfirm,
-  Select,
-  Space,
-  Table,
-  Tag,
-  Typography,
-} from "antd";
+import { message, Popconfirm, Space } from "antd";
+import { Plus, Pencil, Play, CheckCircle2, XCircle } from "lucide-react";
 import type { ColumnsType } from "antd/es/table";
-
+import { Button, Card, EmptyState, Tooltip } from "@/components/ui";
+import { DataTable, TablePagination, TableToolbar } from "@/components/tables";
+import { CurrencyFormatter, FormatDate } from "@/lib/utils";
 import type {
+  MaintenanceFilterValues,
   MaintenanceModel,
   MaintenancePropertyOption,
   MaintenanceRoomOption,
   MaintenanceStatus,
 } from "@/services/maintenance/interface";
 import { updateMaintenanceStatus } from "@/services/maintenance/actions";
-
-import CompleteMaintenanceModal from "./CompleteMaintenanceModal";
+import MaintenanceFilter from "./MaintenanceFilter";
+import MaintenanceCard from "./MaintenanceCard";
 import MaintenanceForm from "./MaintenanceForm";
+import CompleteMaintenanceModal from "./CompleteMaintenanceModal";
+import MaintenanceStatusBadge from "./MaintenanceStatusBadge";
+import MaintenancePriorityBadge from "./MaintenancePriorityBadge";
 
-const statusConfig: Record<
-  MaintenanceStatus,
-  { label: string; color: string }
-> = {
-  OPEN: { label: "Open", color: "blue" },
-  IN_PROGRESS: { label: "Dalam Proses", color: "processing" },
-  COMPLETED: { label: "Selesai", color: "success" },
-  CANCELLED: { label: "Dibatalkan", color: "default" },
-};
-
-const priorityConfig = {
-  LOW: { label: "Rendah", color: "default" },
-  MEDIUM: { label: "Sedang", color: "blue" },
-  HIGH: { label: "Tinggi", color: "orange" },
-  URGENT: { label: "Urgent", color: "red" },
-} as const;
-
-interface Props {
+interface MaintenanceTableProps {
   data: MaintenanceModel[];
   properties: MaintenancePropertyOption[];
   rooms: MaintenanceRoomOption[];
 }
 
-export default function MaintenanceTable({ data, properties, rooms }: Props) {
+const initialFilters: MaintenanceFilterValues = {
+  search: "",
+  status: null,
+  category: null,
+  priority: null,
+  property_id: null,
+};
+
+const categoryLabels: Record<MaintenanceModel["category"], string> = {
+  ELECTRICAL: "Elektrikal",
+  PLUMBING: "Plumbing",
+  AC: "AC",
+  FURNITURE: "Furniture",
+  BUILDING: "Bangunan",
+  INTERNET: "Internet",
+  OTHER: "Lainnya",
+};
+
+export default function MaintenanceTable({
+  data,
+  properties,
+  rooms,
+}: MaintenanceTableProps) {
   const router = useRouter();
+  const [messageApi, contextHolder] = message.useMessage();
+  const [isPending, startTransition] = useTransition();
+
+  const [filters, setFilters] = useState(initialFilters);
+
+  const [selectedMaintenance, setSelectedMaintenance] =
+    useState<MaintenanceModel | null>(null);
+
   const [formOpen, setFormOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
-  const [selected, setSelected] = useState<MaintenanceModel | null>(null);
-  const [statusFilter, setStatusFilter] = useState<
-    MaintenanceStatus | undefined
-  >();
 
-  const filteredData = useMemo(
-    () =>
-      statusFilter ? data.filter((item) => item.status === statusFilter) : data,
-    [data, statusFilter],
-  );
-  const refresh = () => router.refresh();
+  const [requestedPage, setRequestedPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const handleStatusChange = async (
-    record: MaintenanceModel,
+  const filteredData = useMemo(() => {
+    const keyword = filters.search.trim().toLowerCase();
+
+    return data.filter((item) => {
+      const matchesSearch =
+        !keyword ||
+        item.title.toLowerCase().includes(keyword) ||
+        item.description.toLowerCase().includes(keyword) ||
+        item.property_name.toLowerCase().includes(keyword) ||
+        (item.room_number ?? "").toLowerCase().includes(keyword);
+
+      const matchesStatus = !filters.status || item.status === filters.status;
+
+      const matchesCategory =
+        !filters.category || item.category === filters.category;
+
+      const matchesPriority =
+        !filters.priority || item.priority === filters.priority;
+
+      const matchesProperty =
+        !filters.property_id || item.property_id === filters.property_id;
+
+      return (
+        matchesSearch &&
+        matchesStatus &&
+        matchesCategory &&
+        matchesPriority &&
+        matchesProperty
+      );
+    });
+  }, [data, filters]);
+
+  // Pagination
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
+
+  const currentPage = Math.min(requestedPage, totalPages);
+
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+
+    return filteredData.slice(startIndex, startIndex + pageSize);
+  }, [filteredData, currentPage, pageSize]);
+
+  const handleFilterChange = (value: MaintenanceFilterValues) => {
+    setFilters(value);
+    setRequestedPage(1);
+  };
+
+  const handleAdd = () => {
+    setSelectedMaintenance(null);
+    setFormOpen(true);
+  };
+
+  const handleEdit = (maintenance: MaintenanceModel) => {
+    setSelectedMaintenance(maintenance);
+    setFormOpen(true);
+  };
+
+  const handleComplete = (maintenance: MaintenanceModel) => {
+    setSelectedMaintenance(maintenance);
+    setCompleteOpen(true);
+  };
+
+  const refresh = () => {
+    router.refresh();
+  };
+
+  const handleFormSuccess = () => {
+    setFormOpen(false);
+    setSelectedMaintenance(null);
+    refresh();
+  };
+
+  const handleCompleteSuccess = () => {
+    setCompleteOpen(false);
+    setSelectedMaintenance(null);
+    refresh();
+  };
+
+  const handleStatusChange = (
+    maintenance: MaintenanceModel,
     status: "IN_PROGRESS" | "CANCELLED",
   ) => {
-    const result = await updateMaintenanceStatus(record.id, status);
-    if (!result.success) {
-      window.alert(result.message);
-      return;
-    }
-    refresh();
+    startTransition(async () => {
+      try {
+        const result = await updateMaintenanceStatus(maintenance.id, status);
+
+        if (!result.success) {
+          messageApi.error(result.message);
+          return;
+        }
+
+        messageApi.success(result.message);
+        refresh();
+      } catch {
+        messageApi.error("Gagal memperbarui status maintenance.");
+      }
+    });
   };
 
   const columns: ColumnsType<MaintenanceModel> = [
     {
+      title: "No.",
+      key: "index",
+      width: 65,
+      align: "center",
+      render: (_, __, index) => (currentPage - 1) * pageSize + index + 1,
+    },
+    {
       title: "Laporan",
       key: "report",
+      width: 280,
       render: (_, record) => (
-        <div>
-          <Typography.Text strong>{record.title}</Typography.Text>
-          <div className="text-xs text-slate-500">
+        <div className="min-w-0">
+          <p className="font-medium text-[#202C26]">{record.title}</p>
+
+          <p className="mt-1 text-xs text-[#68756D]">
             {record.property_name}
             {record.room_number ? ` · Kamar ${record.room_number}` : ""}
-          </div>
-          <div className="mt-1 max-w-xs truncate text-xs text-slate-500">
+          </p>
+
+          <p className="mt-1 max-w-xs truncate text-xs text-[#68756D]">
             {record.description}
-          </div>
+          </p>
         </div>
       ),
     },
-    { title: "Kategori", dataIndex: "category", key: "category" },
+    {
+      title: "Kategori",
+      dataIndex: "category",
+      key: "category",
+      render: (value: MaintenanceModel["category"]) => (
+        <span className="text-sm text-[#202C26]">{categoryLabels[value]}</span>
+      ),
+    },
     {
       title: "Prioritas",
       dataIndex: "priority",
       key: "priority",
-      render: (value: keyof typeof priorityConfig) => (
-        <Tag color={priorityConfig[value].color}>
-          {priorityConfig[value].label}
-        </Tag>
+      render: (value: MaintenanceModel["priority"]) => (
+        <MaintenancePriorityBadge priority={value} />
       ),
     },
     {
       title: "Tanggal Laporan",
       dataIndex: "reported_at",
       key: "reported_at",
-      render: (value: string) =>
-        new Date(value).toLocaleDateString("id-ID", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          timeZone: "Asia/Jakarta",
-        }),
+      render: (value: string) => FormatDate(value),
     },
     {
       title: "Status",
       dataIndex: "status",
       key: "status",
       render: (value: MaintenanceStatus) => (
-        <Tag color={statusConfig[value].color}>{statusConfig[value].label}</Tag>
+        <MaintenanceStatusBadge status={value} />
       ),
     },
     {
@@ -128,60 +229,82 @@ export default function MaintenanceTable({ data, properties, rooms }: Props) {
       dataIndex: "cost_amount",
       key: "cost_amount",
       align: "right",
-      render: (value: number) =>
-        new Intl.NumberFormat("id-ID", {
-          style: "currency",
-          currency: "IDR",
-          maximumFractionDigits: 0,
-        }).format(value),
+      render: (value: number) => CurrencyFormatter.format(value ?? 0),
     },
     {
       title: "Aksi",
       key: "action",
-      width: 260,
+      fixed: "right",
+      width: 150,
       render: (_, record) => (
-        <Space wrap>
-          {(record.status === "OPEN" || record.status === "IN_PROGRESS") && (
-            <Button
-              size="small"
-              onClick={() => {
-                setSelected(record);
-                setFormOpen(true);
-              }}
-            >
-              Edit
-            </Button>
-          )}
+        <Space>
           {record.status === "OPEN" && (
             <>
-              <Button
-                size="small"
-                type="primary"
-                onClick={() => void handleStatusChange(record, "IN_PROGRESS")}
-              >
-                Mulai
-              </Button>
-              <Popconfirm
-                title="Batalkan maintenance ini?"
-                onConfirm={() => void handleStatusChange(record, "CANCELLED")}
-              >
-                <Button size="small" danger>
-                  Batalkan
+              <Tooltip title="Edit">
+                <Button
+                  size="small"
+                  variant="ghost"
+                  onClick={() => handleEdit(record)}
+                >
+                  <Pencil size={16} />
                 </Button>
+              </Tooltip>
+
+              <Tooltip title="Mulai">
+                <Button
+                  size="small"
+                  variant="ghost"
+                  disabled={isPending}
+                  onClick={() => handleStatusChange(record, "IN_PROGRESS")}
+                >
+                  <Play size={16} />
+                </Button>
+              </Tooltip>
+
+              <Popconfirm
+                title="Batalkan maintenance"
+                description="Apakah kamu yakin ingin membatalkan laporan ini?"
+                okText="Ya, batalkan"
+                cancelText="Batal"
+                okButtonProps={{ danger: true }}
+                onConfirm={() => handleStatusChange(record, "CANCELLED")}
+              >
+                <Tooltip title="Batalkan">
+                  <Button
+                    size="small"
+                    variant="ghost"
+                    disabled={isPending}
+                    className="text-danger! hover:bg-danger-soft!"
+                  >
+                    <XCircle size={16} />
+                  </Button>
+                </Tooltip>
               </Popconfirm>
             </>
           )}
+
           {record.status === "IN_PROGRESS" && (
-            <Button
-              size="small"
-              type="primary"
-              onClick={() => {
-                setSelected(record);
-                setCompleteOpen(true);
-              }}
-            >
-              Selesaikan
-            </Button>
+            <>
+              <Tooltip title="Edit">
+                <Button
+                  size="small"
+                  variant="ghost"
+                  onClick={() => handleEdit(record)}
+                >
+                  <Pencil size={16} />
+                </Button>
+              </Tooltip>
+
+              <Tooltip title="Selesaikan">
+                <Button
+                  size="small"
+                  variant="ghost"
+                  onClick={() => handleComplete(record)}
+                >
+                  <CheckCircle2 size={16} />
+                </Button>
+              </Tooltip>
+            </>
           )}
         </Space>
       ),
@@ -190,56 +313,126 @@ export default function MaintenanceTable({ data, properties, rooms }: Props) {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Select
-          allowClear
-          placeholder="Semua status"
-          className="w-48"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={[
-            { label: "Open", value: "OPEN" },
-            { label: "Dalam Proses", value: "IN_PROGRESS" },
-            { label: "Selesai", value: "COMPLETED" },
-            { label: "Dibatalkan", value: "CANCELLED" },
-          ]}
+      {contextHolder}
+
+      <div className="space-y-4">
+        {/* Toolbar */}
+        <TableToolbar
+          title="Daftar Maintenance"
+          description={`${filteredData.length} dari ${data.length} laporan ditampilkan.`}
+          filters={
+            <div className="w-full min-w-0">
+              <MaintenanceFilter
+                filters={filters}
+                properties={properties}
+                onChange={handleFilterChange}
+              />
+            </div>
+          }
+          actions={
+            <Button
+              variant="primary"
+              onClick={handleAdd}
+              disabled={properties.length === 0}
+              block
+              className="sm:w-auto!"
+              icon={<Plus size={16} />}
+            >
+              Buat Maintenance
+            </Button>
+          }
         />
-        <Button
-          type="primary"
-          onClick={() => {
-            setSelected(null);
-            setFormOpen(true);
-          }}
-        >
-          + Buat Maintenance
-        </Button>
+
+        {/* Desktop Table */}
+        <Card className="hidden md:block">
+          <DataTable
+            rowKey="id"
+            columns={columns}
+            dataSource={paginatedData}
+            pagination={false}
+            scroll={{ x: 1100 }}
+            loading={isPending}
+            locale={{
+              emptyText: "Belum ada data maintenance",
+            }}
+          />
+
+          {filteredData.length > 0 && (
+            <TablePagination
+              current={currentPage}
+              pageSize={pageSize}
+              total={filteredData.length}
+              onChange={(page, nextPageSize) => {
+                setRequestedPage(page);
+                setPageSize(nextPageSize);
+              }}
+            />
+          )}
+        </Card>
+
+        {/* Mobile Cards */}
+        <div className="space-y-5 md:hidden">
+          {filteredData.length === 0 ? (
+            <Card>
+              <EmptyState
+                title="Belum ada data maintenance"
+                description="Buat laporan maintenance untuk mulai mencatat pekerjaan perawatan properti."
+              />
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 gap-5">
+              {paginatedData.map((maintenance) => (
+                <MaintenanceCard
+                  key={maintenance.id}
+                  maintenance={maintenance}
+                  onEdit={handleEdit}
+                  onStart={(item) => handleStatusChange(item, "IN_PROGRESS")}
+                  onCancel={(item) => handleStatusChange(item, "CANCELLED")}
+                  onComplete={handleComplete}
+                  isPending={isPending}
+                />
+              ))}
+            </div>
+          )}
+
+          {filteredData.length > 0 && (
+            <div className="pt-1">
+              <TablePagination
+                current={currentPage}
+                pageSize={pageSize}
+                total={filteredData.length}
+                onChange={(page, nextPageSize) => {
+                  setRequestedPage(page);
+                  setPageSize(nextPageSize);
+                }}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
-      <Table
-        rowKey="id"
-        columns={columns}
-        dataSource={filteredData}
-        scroll={{ x: 1100 }}
-        pagination={{
-          pageSize: 10,
-          showSizeChanger: true,
-          showTotal: (total) => `Total ${total} maintenance`,
-        }}
-      />
-
+      {/* Create / Edit */}
       <MaintenanceForm
         open={formOpen}
-        onClose={() => setFormOpen(false)}
-        onSuccess={refresh}
+        maintenance={selectedMaintenance}
         properties={properties}
         rooms={rooms}
-        initialData={selected}
+        onClose={() => {
+          setFormOpen(false);
+          setSelectedMaintenance(null);
+        }}
+        onSuccess={handleFormSuccess}
       />
+
+      {/* Complete */}
       <CompleteMaintenanceModal
         open={completeOpen}
-        maintenance={selected}
-        onClose={() => setCompleteOpen(false)}
-        onSuccess={refresh}
+        maintenance={selectedMaintenance}
+        onClose={() => {
+          setCompleteOpen(false);
+          setSelectedMaintenance(null);
+        }}
+        onSuccess={handleCompleteSuccess}
       />
     </>
   );

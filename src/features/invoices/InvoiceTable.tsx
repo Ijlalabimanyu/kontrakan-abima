@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { EyeOutlined, PlusOutlined } from "@ant-design/icons";
-import { Button, Card, EmptyState } from "@/components/ui";
+import { Button, Card, EmptyState, Tooltip } from "@/components/ui";
 import { DataTable, TablePagination, TableToolbar } from "@/components/tables";
 import type {
   InvoiceDisplayStatus,
@@ -156,13 +156,15 @@ export default function InvoiceTable({ invoices }: InvoiceTableProps) {
       align: "center",
       render: (_, record) => (
         <div className="flex items-center justify-center">
-          <Button
-            variant="ghost"
-            size="small"
-            icon={<EyeOutlined />}
-            aria-label={`Detail invoice ${record.invoice_number}`}
-            onClick={() => handleDetail(record)}
-          />
+          <Tooltip title="Detail">
+            <Button
+              variant="ghost"
+              size="small"
+              icon={<EyeOutlined />}
+              aria-label={`Detail invoice ${record.invoice_number}`}
+              onClick={() => handleDetail(record)}
+            />
+          </Tooltip>
         </div>
       ),
     },

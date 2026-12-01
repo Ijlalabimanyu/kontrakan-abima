@@ -7,10 +7,10 @@ import type {
   FinancePageData,
   FinanceSummaryModel,
 } from "@/services/finance/interface";
-import ExpenseTable from "@/features/expenses/ExpenseTable";
+import FinanceExpenseTable from "./expenses/FinanceExpenseTable";
 import FinanceSummary from "./FinanceSummary";
-import PaymentHistoryTable from "./PaymentHistoryTable";
-import ReceivableTable from "./ReceivableTable";
+import PaymentHistoryTable from "./payments/PaymentHistoryTable";
+import ReceivableTable from "./receivables/ReceivableTable";
 
 interface FinancePageProps {
   data: FinancePageData;
@@ -152,7 +152,6 @@ export default function FinancePage({ data }: FinancePageProps) {
         })}
       </div>
 
-      {/* Konten tab: tidak dibungkus card tambahan */}
       <div className="min-w-0">
         {activeTab === "summary" && (
           <FinanceSummary
@@ -169,7 +168,9 @@ export default function FinancePage({ data }: FinancePageProps) {
           <PaymentHistoryTable data={filteredPayments} />
         )}
 
-        {activeTab === "expenses" && <ExpenseTable data={filteredExpenses} />}
+        {activeTab === "expenses" && (
+          <FinanceExpenseTable data={filteredExpenses} />
+        )}
       </div>
     </div>
   );

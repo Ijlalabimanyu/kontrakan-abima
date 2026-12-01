@@ -1,27 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { DownloadOutlined, ReloadOutlined } from "@ant-design/icons";
-import {
-  Button,
-  Card,
-  DatePicker,
-  message,
-  Select,
-  Spin,
-  Tabs,
-  Typography,
-} from "antd";
+import { message } from "antd";
+import { Download } from "lucide-react";
 import dayjs from "dayjs";
 import * as XLSX from "xlsx";
-
+import { Button, DatePicker, Select } from "@/components/ui";
 import { getFinancialReportAction } from "@/services/reports/actions";
-
+import IncomeReportTable from "./IncomeReportTable";
 import ExpenseReportTable from "./ExpenseReportTable";
 import FinancialTrendChart from "./FinancialTrendChart";
-import IncomeReportTable from "./IncomeReportTable";
 import ReportBreakdown from "./ReportBreakdown";
 import ReportSummary from "./ReportSummary";
+
 import type {
   FinancialReportData,
   ReportFilterValues,
@@ -32,6 +23,8 @@ interface ReportsPageProps {
   initialData: FinancialReportData;
 }
 
+type ReportTab = "summary" | "income" | "expenses";
+
 const getInitialDate = (filter: ReportFilterValues) =>
   filter.period_type === "MONTHLY"
     ? dayjs(`${filter.year}-${String(filter.month ?? 1).padStart(2, "0")}-01`)
@@ -39,12 +32,16 @@ const getInitialDate = (filter: ReportFilterValues) =>
 
 export default function ReportsPage({ initialData }: ReportsPageProps) {
   const [report, setReport] = useState(initialData);
+
   const [periodType, setPeriodType] = useState<ReportPeriodType>(
     initialData.filter.period_type,
   );
+
   const [selectedDate, setSelectedDate] = useState(
     getInitialDate(initialData.filter),
   );
+
+  const [activeTab, setActiveTab] = useState<ReportTab>("summary");
   const [loading, setLoading] = useState(false);
 
   const handleFilter = async (
@@ -54,13 +51,19 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
     const filter: ReportFilterValues = {
       period_type: nextType,
       year: nextDate.year(),
-      ...(nextType === "MONTHLY" && { month: nextDate.month() + 1 }),
+      ...(nextType === "MONTHLY" && {
+        month: nextDate.month() + 1,
+      }),
     };
+
     setLoading(true);
+
     try {
-      setReport(await getFinancialReportAction(filter));
+      const result = await getFinancialReportAction(filter);
+      setReport(result);
     } catch (error) {
       console.error("getFinancialReportAction error:", error);
+
       message.error(
         error instanceof Error
           ? error.message
@@ -75,27 +78,27 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
     setPeriodType(value);
     void handleFilter(value, selectedDate);
   };
+
   const handleDateChange = (value: dayjs.Dayjs | null) => {
     if (!value) return;
+
     setSelectedDate(value);
     void handleFilter(periodType, value);
   };
-  const handleReset = () => {
-    const now = dayjs();
-    setPeriodType("MONTHLY");
-    setSelectedDate(now);
-    void handleFilter("MONTHLY", now);
-  };
+
   const handleExport = () => {
     try {
       const workbook = XLSX.utils.book_new();
+
       const summaryRows: (string | number)[][] = [
         ["LAPORAN KEUANGAN KONTRAKAN"],
         [
           "Periode",
           report.filter.period_type === "MONTHLY"
             ? dayjs(
-                `${report.filter.year}-${report.filter.month ?? 1}-01`,
+                `${report.filter.year}-${String(
+                  report.filter.month ?? 1,
+                ).padStart(2, "0")}-01`,
               ).format("MMMM YYYY")
             : String(report.filter.year),
         ],
@@ -110,6 +113,7 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
           report.summary.total_expense_transactions,
         ],
       ];
+
       const trendRows: (string | number)[][] = [
         ["Bulan", "Pemasukan", "Pengeluaran", "Keuntungan Bersih"],
         ...report.trends.map((item) => [
@@ -119,6 +123,7 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
           item.net_profit,
         ]),
       ];
+
       const incomeRows: (string | number)[][] = [
         [
           "No. Pembayaran",
@@ -139,6 +144,7 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
           item.amount,
         ]),
       ];
+
       const expenseRows: (string | number)[][] = [
         [
           "No. Pengeluaran",
@@ -157,6 +163,7 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
           item.amount,
         ]),
       ];
+
       const methodRows: (string | number)[][] = [
         ["Metode Pembayaran", "Total Transaksi", "Total Nominal"],
         ...report.income_methods.map((item) => [
@@ -165,6 +172,7 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
           item.total_amount,
         ]),
       ];
+
       const categoryRows: (string | number)[][] = [
         ["Kategori", "Total Transaksi", "Total Nominal"],
         ...report.expense_categories.map((item) => [
@@ -173,6 +181,7 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
           item.total_amount,
         ]),
       ];
+
       const sheets: [string, (string | number)[][]][] = [
         ["Ringkasan", summaryRows],
         ["Tren Bulanan", trendRows],
@@ -181,18 +190,25 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
         ["Metode Pembayaran", methodRows],
         ["Kategori Pengeluaran", categoryRows],
       ];
-      sheets.forEach(([name, rows]) =>
+
+      sheets.forEach(([name, rows]) => {
         XLSX.utils.book_append_sheet(
           workbook,
           XLSX.utils.aoa_to_sheet(rows),
           name,
-        ),
-      );
+        );
+      });
+
       const period =
         report.filter.period_type === "MONTHLY"
-          ? `${report.filter.year}-${String(report.filter.month ?? 1).padStart(2, "0")}`
+          ? `${report.filter.year}-${String(report.filter.month ?? 1).padStart(
+              2,
+              "0",
+            )}`
           : String(report.filter.year);
+
       XLSX.writeFile(workbook, `laporan-keuangan-${period}.xlsx`);
+
       message.success("Laporan Excel berhasil dibuat");
     } catch (error) {
       console.error("handleExport error:", error);
@@ -200,84 +216,150 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
     }
   };
 
-  const tabItems = [
+  const tabs: {
+    key: ReportTab;
+    label: string;
+    count?: number;
+  }[] = [
     {
       key: "summary",
       label: "Ringkasan",
-      children: (
-        <div className="space-y-4">
-          <ReportSummary summary={report.summary} />
-          <FinancialTrendChart data={report.trends} />
-          <ReportBreakdown
-            incomeMethods={report.income_methods}
-            expenseCategories={report.expense_categories}
-          />
-        </div>
-      ),
     },
     {
       key: "income",
-      label: `Pemasukan (${report.payments.length})`,
-      children: <IncomeReportTable data={report.payments} />,
+      label: "Pemasukan",
+      count: report.payments.length,
     },
     {
       key: "expenses",
-      label: `Pengeluaran (${report.expenses.length})`,
-      children: <ExpenseReportTable data={report.expenses} />,
+      label: "Pengeluaran",
+      count: report.expenses.length,
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="min-w-0 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <Typography.Title level={3} className="!mb-1">
+          <h1 className="text-2xl font-semibold text-[#202C26]">
             Laporan Keuangan
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            Rekap pemasukan, pengeluaran, dan keuntungan kontrakan.
-          </Typography.Text>
+          </h1>
+
+          <p className="mt-1 text-sm text-[#68756D]">
+            Pantau ringkasan keuangan, tren pemasukan, dan pengeluaran
+            kontrakan.
+          </p>
         </div>
-        <Button
-          type="primary"
-          icon={<DownloadOutlined />}
-          onClick={handleExport}
-          disabled={loading}
-        >
-          Export Excel
-        </Button>
-      </div>
-      <Card>
-        <div className="flex flex-wrap items-center gap-3">
-          <Select
-            value={periodType}
-            onChange={handlePeriodTypeChange}
-            className="w-full sm:w-44"
-            options={[
-              { label: "Bulanan", value: "MONTHLY" },
-              { label: "Tahunan", value: "YEARLY" },
-            ]}
-          />
-          <DatePicker
-            picker={periodType === "MONTHLY" ? "month" : "year"}
-            format={periodType === "MONTHLY" ? "MMMM YYYY" : "YYYY"}
-            value={selectedDate}
-            onChange={handleDateChange}
-            allowClear={false}
-            className="w-full sm:w-48"
-          />
-          <Button icon={<ReloadOutlined />} onClick={handleReset}>
-            Periode Saat Ini
+
+        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          <div className="grid w-full grid-cols-1 gap-3 sm:flex sm:w-auto">
+            <Select
+              className="w-full sm:w-32"
+              value={periodType}
+              onChange={handlePeriodTypeChange}
+              options={[
+                { label: "Bulanan", value: "MONTHLY" },
+                { label: "Tahunan", value: "YEARLY" },
+              ]}
+            />
+
+            <DatePicker
+              className="w-full sm:w-48"
+              picker={periodType === "MONTHLY" ? "month" : "year"}
+              format={periodType === "MONTHLY" ? "MMMM YYYY" : "YYYY"}
+              value={selectedDate}
+              onChange={handleDateChange}
+              allowClear={false}
+              placeholder="Pilih periode"
+            />
+          </div>
+
+          <Button
+            variant="primary"
+            block
+            className="sm:w-auto!"
+            onClick={handleExport}
+            disabled={loading}
+            icon={<Download size={16} />}
+          >
+            Export Excel
           </Button>
         </div>
-      </Card>
-      <Spin spinning={loading}>
-        <Tabs
-          defaultActiveKey="summary"
-          items={tabItems}
-          destroyOnHidden={false}
-        />
-      </Spin>
+      </div>
+
+      {/* Navigasi Tab */}
+      <div
+        className="grid grid-cols-2 gap-2 rounded-2xl border border-[#E6E3D9] bg-white p-3 sm:flex sm:gap-1 sm:overflow-visible sm:rounded-xl sm:p-0"
+        role="tablist"
+        aria-label="Menu laporan keuangan"
+      >
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.key;
+
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.key)}
+              className={`flex min-w-0 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-medium transition-colors sm:rounded-none sm:border-b-2 sm:px-4 ${
+                isActive
+                  ? "bg-[#173F35] text-white sm:border-[#173F35] sm:bg-transparent sm:text-[#173F35]"
+                  : "bg-[#F6F4EE] text-[#68756D] hover:text-[#202C26] sm:border-transparent sm:bg-transparent"
+              }`}
+            >
+              <span className="truncate">{tab.label}</span>
+
+              {tab.count !== undefined && (
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
+                    isActive
+                      ? "bg-white/15 text-white sm:bg-[#DDE8DF] sm:text-[#173F35]"
+                      : "bg-white text-[#68756D] sm:bg-slate-100"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Report Content */}
+      <div className="min-w-0">
+        {loading ? (
+          <div className="space-y-5">
+            <div className="h-40 animate-pulse rounded-2xl bg-[#E6E3D9]/60" />
+            <div className="h-72 animate-pulse rounded-2xl bg-[#E6E3D9]/60" />
+          </div>
+        ) : (
+          <>
+            {activeTab === "summary" && (
+              <div className="space-y-5">
+                <ReportSummary summary={report.summary} />
+
+                <FinancialTrendChart data={report.trends} />
+
+                <ReportBreakdown
+                  incomeMethods={report.income_methods}
+                  expenseCategories={report.expense_categories}
+                />
+              </div>
+            )}
+
+            {activeTab === "income" && (
+              <IncomeReportTable data={report.payments} />
+            )}
+
+            {activeTab === "expenses" && (
+              <ExpenseReportTable data={report.expenses} />
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

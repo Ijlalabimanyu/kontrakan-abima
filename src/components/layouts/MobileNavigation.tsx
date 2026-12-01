@@ -12,7 +12,6 @@ import {
   TeamOutlined,
   FileTextOutlined,
   BarChartOutlined,
-  VideoCameraOutlined,
   ToolOutlined,
   SettingOutlined,
   CloseOutlined,
@@ -76,11 +75,6 @@ const moreSections = [
         href: "/reports",
         label: "Laporan",
         icon: <BarChartOutlined />,
-      },
-      {
-        href: "/cctv",
-        label: "CCTV",
-        icon: <VideoCameraOutlined />,
       },
       {
         href: "/maintenance",

@@ -1,34 +1,48 @@
 "use client";
 
-import { Card, Table, Tag } from "antd";
-import type { TableColumnsType } from "antd";
+import { useMemo, useState } from "react";
 import dayjs from "dayjs";
-
+import type { ColumnsType } from "antd/es/table";
+import { Card, EmptyState } from "@/components/ui";
+import { DataTable, TablePagination, TableToolbar } from "@/components/tables";
+import { CurrencyFormatter } from "@/lib/utils";
 import type { ReportPaymentModel } from "@/services/reports/interface";
+import ReportIncomeCard from "./components/ReportIncomeCard";
+import ReportPaymentMethodBadge from "./components/ReportPaymentMethodBadge";
 
 interface IncomeReportTableProps {
   data: ReportPaymentModel[];
 }
 
-const formatCurrency = (value: number) =>
-  new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(value);
-const methodLabels: Record<string, string> = {
-  CASH: "Tunai",
-  TRANSFER: "Transfer",
-  QRIS: "QRIS",
-};
-
 export default function IncomeReportTable({ data }: IncomeReportTableProps) {
-  const columns: TableColumnsType<ReportPaymentModel> = [
+  const [requestedPage, setRequestedPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const totalPages = Math.max(1, Math.ceil(data.length / pageSize));
+  const currentPage = Math.min(requestedPage, totalPages);
+
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+
+    return data.slice(startIndex, startIndex + pageSize);
+  }, [data, currentPage, pageSize]);
+
+  const columns: ColumnsType<ReportPaymentModel> = [
+    {
+      title: "No.",
+      key: "index",
+      width: 70,
+      align: "center",
+      render: (_, __, index) => (currentPage - 1) * pageSize + index + 1,
+    },
     {
       title: "No. Pembayaran",
       dataIndex: "payment_number",
       key: "payment_number",
       width: 190,
+      render: (value: string) => (
+        <span className="font-medium text-[#173F35]">{value}</span>
+      ),
     },
     {
       title: "Tanggal",
@@ -36,13 +50,14 @@ export default function IncomeReportTable({ data }: IncomeReportTableProps) {
       key: "payment_date",
       width: 140,
       sorter: (a, b) => a.payment_date.localeCompare(b.payment_date),
-      render: (value: string) => dayjs(value).format("DD MMM YYYY"),
+      render: (value: string) => dayjs(value).format("DD/MM/YYYY"),
     },
     {
       title: "No. Invoice",
       dataIndex: "invoice_number",
       key: "invoice_number",
       width: 180,
+      render: (value: string | null) => value ?? "-",
     },
     {
       title: "Penyewa",
@@ -60,15 +75,9 @@ export default function IncomeReportTable({ data }: IncomeReportTableProps) {
       title: "Metode",
       dataIndex: "payment_method",
       key: "payment_method",
-      width: 120,
-      render: (value: string) => (
-        <Tag
-          color={
-            value === "CASH" ? "green" : value === "QRIS" ? "purple" : "blue"
-          }
-        >
-          {methodLabels[value] ?? value}
-        </Tag>
+      width: 130,
+      render: (value: ReportPaymentModel["payment_method"]) => (
+        <ReportPaymentMethodBadge method={value} />
       ),
     },
     {
@@ -76,30 +85,80 @@ export default function IncomeReportTable({ data }: IncomeReportTableProps) {
       dataIndex: "amount",
       key: "amount",
       align: "right",
-      width: 160,
+      width: 170,
       sorter: (a, b) => a.amount - b.amount,
       render: (value: number) => (
-        <span className="font-semibold text-green-600">
-          {formatCurrency(value)}
+        <span className="font-semibold text-[#173F35]">
+          {CurrencyFormatter.format(value)}
         </span>
       ),
     },
   ];
 
   return (
-    <Card title="Detail Pemasukan">
-      <Table<ReportPaymentModel>
-        rowKey="id"
-        columns={columns}
-        dataSource={data}
-        scroll={{ x: 1100 }}
-        pagination={{
-          pageSize: 10,
-          showSizeChanger: true,
-          showTotal: (total) => `Total ${total} transaksi`,
-        }}
-        locale={{ emptyText: "Tidak ada transaksi pemasukan" }}
+    <div className="space-y-4">
+      <TableToolbar
+        title="Detail Pemasukan"
+        description={`${data.length} transaksi pemasukan pada periode ini.`}
       />
-    </Card>
+
+      {/* Desktop */}
+      <Card className="hidden md:block">
+        <DataTable
+          rowKey="id"
+          columns={columns}
+          dataSource={paginatedData}
+          pagination={false}
+          scroll={{ x: 1200 }}
+          locale={{
+            emptyText: "Tidak ada transaksi pemasukan",
+          }}
+        />
+
+        {data.length > 0 && (
+          <TablePagination
+            current={currentPage}
+            pageSize={pageSize}
+            total={data.length}
+            onChange={(page, nextPageSize) => {
+              setRequestedPage(page);
+              setPageSize(nextPageSize);
+            }}
+          />
+        )}
+      </Card>
+
+      {/* Mobile */}
+      <div className="space-y-5 md:hidden">
+        {data.length === 0 ? (
+          <Card>
+            <EmptyState
+              title="Belum ada pemasukan"
+              description="Transaksi pemasukan pada periode ini akan ditampilkan di sini."
+            />
+          </Card>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-5">
+              {paginatedData.map((payment) => (
+                <ReportIncomeCard key={payment.id} payment={payment} />
+              ))}
+            </div>
+
+            <div className="pt-1">
+              <TablePagination
+                current={currentPage}
+                pageSize={pageSize}
+                total={data.length}
+                onChange={(page, nextPageSize) => {
+                  setRequestedPage(page);
+                  setPageSize(nextPageSize);
+                }}
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

@@ -3,6 +3,7 @@ import { connection } from "next/server";
 
 import ReportsPage from "@/features/reports/ReportsPage";
 import { getFinancialReport } from "@/services/reports/service";
+import ReportsLoading from "@/features/reports/components/ReportLoading";
 
 async function ReportsContent() {
   await connection();
@@ -12,7 +13,9 @@ async function ReportsContent() {
     year: "numeric",
     month: "2-digit",
   }).format(new Date());
+
   const [year, month] = jakartaDate.split("-").map(Number);
+
   const initialData = await getFinancialReport({
     period_type: "MONTHLY",
     year,
@@ -24,7 +27,7 @@ async function ReportsContent() {
 
 export default function ReportsRoute() {
   return (
-    <Suspense fallback={<p className="py-10 text-center">Memuat laporan...</p>}>
+    <Suspense fallback={<ReportsLoading />}>
       <ReportsContent />
     </Suspense>
   );

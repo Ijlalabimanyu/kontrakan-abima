@@ -63,7 +63,7 @@ const PropertyFormContent = ({
         ]}
       >
         <Input
-          placeholder="Contoh: Kontrakan Abima Bekasi"
+          placeholder="Contoh: RUMAIO Bekasi"
           maxLength={100}
           showCount
           autoComplete="off"

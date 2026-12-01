@@ -203,7 +203,7 @@ export default function SettingsPageClient({
         onFinish={(values) => handleSave(updateBusinessSettings, values)}
       >
         <Form.Item name="business_name" label="Nama usaha">
-          <Input placeholder="Kontrakan Abima" />
+          <Input placeholder="RUMAIO" />
         </Form.Item>
         <Form.Item name="business_address" label="Alamat kontrakan">
           <TextArea rows={3} />

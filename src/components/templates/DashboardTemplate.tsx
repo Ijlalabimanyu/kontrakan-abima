@@ -51,7 +51,7 @@ export default function DashboardTemplate({
       <div>
         <Typography.Title level={3}>Dashboard</Typography.Title>
         <Typography.Text type="secondary">
-          Selamat datang di Kontrakan Abima Management.
+          Selamat datang di RUMAIO Management.
         </Typography.Text>
       </div>
 

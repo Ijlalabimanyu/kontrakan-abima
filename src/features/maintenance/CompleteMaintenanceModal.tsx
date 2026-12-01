@@ -1,115 +1,162 @@
 "use client";
 
-import { useEffect } from "react";
+import { useTransition } from "react";
+import { Form, message, Input as AntInput } from "antd";
+import dayjs from "dayjs";
 import {
   Button,
   DatePicker,
-  Form,
-  Input,
-  InputNumber,
   Modal,
+  NumberInput,
   Select,
-} from "antd";
-import dayjs from "dayjs";
-
-import type { MaintenanceModel } from "@/services/maintenance/interface";
+} from "@/components/ui";
+import type {
+  CompleteMaintenanceValues,
+  MaintenanceModel,
+} from "@/services/maintenance/interface";
 import { completeMaintenance } from "@/services/maintenance/actions";
 
-const { TextArea } = Input;
-
-interface Props {
+interface CompleteMaintenanceModalProps {
   open: boolean;
   maintenance: MaintenanceModel | null;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-export default function CompleteMaintenanceModal({
-  open,
+interface CompleteMaintenanceInput {
+  completion_notes: string;
+  cost_amount: number;
+  cost_description: string;
+  expense_date: dayjs.Dayjs | null;
+  payment_method: CompleteMaintenanceValues["payment_method"];
+  reference_number: string;
+}
+
+interface CompleteMaintenanceContentProps {
+  maintenance: MaintenanceModel;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+const CompleteMaintenanceContent = ({
   maintenance,
   onClose,
   onSuccess,
-}: Props) {
-  const [form] = Form.useForm();
+}: CompleteMaintenanceContentProps) => {
+  const [form] = Form.useForm<CompleteMaintenanceInput>();
+  const [isPending, startTransition] = useTransition();
+  const [messageApi, contextHolder] = message.useMessage();
+
   const costAmount = Form.useWatch("cost_amount", form) ?? 0;
 
-  useEffect(() => {
-    if (!open) return;
-
-    form.resetFields();
-    form.setFieldsValue({
-      cost_amount: 0,
-      completion_notes: "",
-      cost_description: "",
-      expense_date: dayjs(),
-      payment_method: "CASH",
-      reference_number: "",
-    });
-  }, [open, form]);
-
-  const handleSubmit = async (values: Record<string, unknown>) => {
-    if (!maintenance) return;
-
-    const result = await completeMaintenance(maintenance.id, {
-      completion_notes: (values.completion_notes as string) || "",
+  const handleSubmit = (values: CompleteMaintenanceInput) => {
+    const payload: CompleteMaintenanceValues = {
+      completion_notes: values.completion_notes || "",
       cost_amount: Number(values.cost_amount ?? 0),
-      cost_description: (values.cost_description as string) || "",
+      cost_description: values.cost_description || "",
       expense_date: values.expense_date
-        ? (values.expense_date as dayjs.Dayjs).format("YYYY-MM-DD")
+        ? values.expense_date.format("YYYY-MM-DD")
         : null,
-      payment_method:
-        (values.payment_method as "CASH" | "TRANSFER" | "QRIS") || null,
-      reference_number: (values.reference_number as string) || "",
+      payment_method: values.payment_method || null,
+      reference_number: values.reference_number || "",
+    };
+
+    startTransition(async () => {
+      try {
+        const result = await completeMaintenance(maintenance.id, payload);
+
+        if (!result.success) {
+          messageApi.error(result.message);
+          return;
+        }
+
+        messageApi.success(result.message);
+        form.resetFields();
+        onSuccess();
+      } catch {
+        messageApi.error("Gagal menyelesaikan maintenance.");
+      }
     });
-
-    if (!result.success) {
-      Modal.error({
-        title: "Gagal menyelesaikan maintenance",
-        content: result.message,
-      });
-      return;
-    }
-
-    Modal.success({ title: "Maintenance selesai", content: result.message });
-    onSuccess();
-    onClose();
   };
 
   return (
-    <Modal
-      title="Selesaikan Maintenance"
-      open={open}
-      onCancel={onClose}
-      footer={null}
-      destroyOnClose
-      width={600}
-    >
-      <div className="mb-4 rounded-lg bg-slate-50 p-3">
-        <p className="font-medium">{maintenance?.title}</p>
-        <p className="text-sm text-slate-500">
-          {maintenance?.property_name}
-          {maintenance?.room_number
-            ? ` · Kamar ${maintenance.room_number}`
-            : ""}
+    <>
+      {contextHolder}
+
+      <div className="mb-5 rounded-xl border border-[#E6E3D9] bg-[#F6F4EE] p-4">
+        <p className="font-semibold text-[#202C26]">{maintenance.title}</p>
+
+        <p className="mt-1 text-sm text-[#68756D]">
+          {maintenance.property_name}
+          {maintenance.room_number ? ` · Kamar ${maintenance.room_number}` : ""}
         </p>
       </div>
 
-      <Form form={form} layout="vertical" onFinish={handleSubmit}>
-        <Form.Item name="completion_notes" label="Catatan penyelesaian">
-          <TextArea rows={3} placeholder="Catatan pekerjaan..." />
+      <Form<CompleteMaintenanceInput>
+        form={form}
+        layout="vertical"
+        initialValues={{
+          completion_notes: "",
+          cost_amount: 0,
+          cost_description: "",
+          expense_date: dayjs(),
+          payment_method: "CASH",
+          reference_number: "",
+        }}
+        onFinish={handleSubmit}
+        requiredMark="optional"
+        disabled={isPending}
+      >
+        <Form.Item name="completion_notes" label="Catatan Penyelesaian">
+          <AntInput.TextArea
+            rows={3}
+            placeholder="Jelaskan pekerjaan yang telah diselesaikan..."
+          />
         </Form.Item>
 
         <Form.Item
           name="cost_amount"
-          label="Biaya maintenance"
-          rules={[{ required: true, message: "Masukkan biaya" }]}
+          label="Biaya Maintenance"
+          rules={[
+            {
+              required: true,
+              message: "Biaya maintenance wajib diisi.",
+            },
+            {
+              type: "number",
+              min: 0,
+              message: "Biaya tidak boleh kurang dari 0.",
+            },
+          ]}
         >
-          <InputNumber
-            className="w-full"
+          <NumberInput
             min={0}
             precision={2}
-            addonBefore="Rp"
-            placeholder="0"
+            placeholder="Masukkan biaya maintenance"
+            formatter={(value) => {
+              if (value == null) return "";
+
+              const [integer, decimal] = String(value).split(".");
+
+              const formattedInteger = integer.replace(
+                /\B(?=(\d{3})+(?!\d))/g,
+                ".",
+              );
+
+              return `Rp ${formattedInteger}${decimal ? `,${decimal}` : ""}`;
+            }}
+            parser={(value) => {
+              const normalized = (value ?? "")
+                .replace(/[^\d,.]/g, "")
+                .replace(/\./g, "")
+                .replace(",", ".");
+
+              if (!normalized) return 0;
+
+              const parsed = Number(normalized);
+
+              return Number.isFinite(parsed) ? parsed : 0;
+            }}
           />
         </Form.Item>
 
@@ -117,26 +164,46 @@ export default function CompleteMaintenanceModal({
           <>
             <Form.Item
               name="cost_description"
-              label="Keterangan biaya"
+              label="Keterangan Biaya"
               rules={[
-                { required: true, message: "Keterangan biaya wajib diisi" },
+                {
+                  required: true,
+                  message: "Keterangan biaya wajib diisi.",
+                },
               ]}
             >
-              <Input placeholder="Contoh: Penggantian kompresor AC" />
+              <AntInput placeholder="Contoh: Penggantian kompresor AC" />
             </Form.Item>
+
             <Form.Item
               name="expense_date"
-              label="Tanggal pengeluaran"
-              rules={[{ required: true, message: "Pilih tanggal" }]}
+              label="Tanggal Pengeluaran"
+              rules={[
+                {
+                  required: true,
+                  message: "Tanggal pengeluaran wajib dipilih.",
+                },
+              ]}
             >
-              <DatePicker className="w-full" format="DD MMM YYYY" />
+              <DatePicker
+                className="w-full!"
+                format="DD MMM YYYY"
+                placeholder="Pilih tanggal pengeluaran"
+              />
             </Form.Item>
+
             <Form.Item
               name="payment_method"
-              label="Metode pembayaran"
-              rules={[{ required: true, message: "Pilih metode pembayaran" }]}
+              label="Metode Pembayaran"
+              rules={[
+                {
+                  required: true,
+                  message: "Metode pembayaran wajib dipilih.",
+                },
+              ]}
             >
               <Select
+                placeholder="Pilih metode pembayaran"
                 options={[
                   { label: "Tunai", value: "CASH" },
                   { label: "Transfer", value: "TRANSFER" },
@@ -144,27 +211,92 @@ export default function CompleteMaintenanceModal({
                 ]}
               />
             </Form.Item>
+
             <Form.Item
               name="reference_number"
-              label="Nomor referensi (opsional)"
+              label="Nomor Referensi (Opsional)"
             >
-              <Input placeholder="Nomor transaksi" />
+              <AntInput placeholder="Nomor transaksi" />
             </Form.Item>
           </>
         )}
 
-        <div className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-700">
-          {costAmount > 0
-            ? "Pengeluaran akan otomatis dicatat pada Finance dengan kategori MAINTENANCE."
-            : "Tidak ada biaya yang dicatat karena nominal biaya adalah Rp0."}
+        <div className="mb-5 rounded-xl border border-[#E6E3D9] bg-[#F6F4EE] p-3">
+          <p className="text-sm leading-6 text-[#68756D]">
+            {costAmount > 0
+              ? "Biaya maintenance akan otomatis dicatat sebagai pengeluaran Finance dengan kategori MAINTENANCE."
+              : "Tidak ada pengeluaran yang dicatat karena nominal biaya adalah Rp0."}
+          </p>
         </div>
-        <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Batal</Button>
-          <Button type="primary" htmlType="submit">
-            Selesaikan
+
+        <div className="flex flex-col-reverse gap-2 border-t border-[#E6E3D9] pt-4 sm:flex-row sm:justify-end">
+          <Button
+            variant="outline"
+            block
+            className="sm:w-auto!"
+            disabled={isPending}
+            onClick={onClose}
+          >
+            Batal
+          </Button>
+
+          <Button
+            variant="primary"
+            htmlType="submit"
+            loading={isPending}
+            block
+            className="sm:w-auto!"
+          >
+            Selesaikan Maintenance
           </Button>
         </div>
       </Form>
+    </>
+  );
+};
+
+export default function CompleteMaintenanceModal({
+  open,
+  maintenance,
+  onClose,
+  onSuccess,
+}: CompleteMaintenanceModalProps) {
+  return (
+    <Modal
+      open={open}
+      title={
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-foreground">
+            Selesaikan Maintenance
+          </h2>
+
+          <p className="text-xs font-normal text-muted">
+            Lengkapi informasi penyelesaian pekerjaan maintenance.
+          </p>
+        </div>
+      }
+      width="min(600px, calc(100vw - 32px))"
+      centered
+      footer={null}
+      destroyOnHidden
+      closable
+      onCancel={onClose}
+      styles={{
+        body: {
+          maxHeight: "calc(100dvh - 180px)",
+          overflowY: "auto",
+          paddingTop: 20,
+        },
+      }}
+    >
+      {open && maintenance && (
+        <CompleteMaintenanceContent
+          key={maintenance.id}
+          maintenance={maintenance}
+          onClose={onClose}
+          onSuccess={onSuccess}
+        />
+      )}
     </Modal>
   );
 }

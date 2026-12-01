@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Layout, Menu } from "antd";
 import type { MenuProps } from "antd";
-
 import {
   AppstoreOutlined,
   BankOutlined,
@@ -13,12 +12,11 @@ import {
   FileTextOutlined,
   WalletOutlined,
   BarChartOutlined,
-  VideoCameraOutlined,
   ToolOutlined,
   SettingOutlined,
   CloseOutlined,
+  CalendarOutlined,
 } from "@ant-design/icons";
-
 import Button from "@/components/ui/Button";
 import Image from "next/image";
 
@@ -34,12 +32,12 @@ const navigationRoutes: NavigationRoute[] = [
   { key: "/properties", label: "Properti" },
   { key: "/rooms", label: "Kamar" },
   { key: "/tenants", label: "Penyewa" },
+  { key: "/bookings", label: "Pemesanan" },
   { key: "/contracts", label: "Kontrak" },
   { key: "/invoices", label: "Invoice" },
   { key: "/payments", label: "Pembayaran" },
   { key: "/finance", label: "Keuangan" },
   { key: "/reports", label: "Laporan" },
-  { key: "/cctv", label: "CCTV" },
   { key: "/maintenance", label: "Maintenance" },
   { key: "/settings", label: "Pengaturan" },
 ];
@@ -100,6 +98,7 @@ export default function AppSidebar({
         createMenuItem("/properties", "Properti", <BankOutlined />),
         createMenuItem("/rooms", "Kamar", <HomeOutlined />),
         createMenuItem("/tenants", "Penyewa", <TeamOutlined />),
+        createMenuItem("/bookings", "Pemesanan", <CalendarOutlined />),
         createMenuItem("/contracts", "Kontrak", <FileTextOutlined />),
       ],
     },
@@ -117,7 +116,6 @@ export default function AppSidebar({
       type: "group",
       label: "OPERATIONS",
       children: [
-        createMenuItem("/cctv", "CCTV", <VideoCameraOutlined />),
         createMenuItem("/maintenance", "Maintenance", <ToolOutlined />),
       ],
     },
@@ -196,9 +194,7 @@ export default function AppSidebar({
       {(!collapsed || mobile) && (
         <div className="shrink-0 border-t border-border p-4">
           <div>
-            <p className="text-xs font-semibold text-foreground">
-              Kontrakan Abima
-            </p>
+            <p className="text-xs font-semibold text-foreground">RUMAIO</p>
             <p className="mt-1 text-[11px] text-muted">Owner Workspace</p>
           </div>
         </div>
