@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { Form, message } from "antd";
-import { Button, Input, Modal, TextArea } from "@/components/ui";
+import { Button, Input, Modal, Select, TextArea } from "@/components/ui";
 import type {
   TenantModel,
   TenantFormValues,
@@ -40,8 +40,9 @@ const TenantFormContent = ({
   const initialValues: TenantFormValues = {
     name: tenant?.name ?? "",
     phone: tenant?.phone ?? "",
-    email: tenant?.email ?? "",
+    identity_type: tenant?.identity_type ?? undefined,
     identity_number: tenant?.identity_number ?? "",
+    occupant_type: tenant?.occupant_type ?? "SINGLE",
     address: tenant?.address ?? "",
   };
 
@@ -50,8 +51,9 @@ const TenantFormContent = ({
 
     formData.append("name", values.name);
     formData.append("phone", values.phone);
-    formData.append("email", values.email ?? "");
-    formData.append("identity_number", values.identity_number ?? "");
+    formData.append("identity_type", values.identity_type ?? "");
+    formData.append("identity_number", values.identity_number);
+    formData.append("occupant_type", values.occupant_type);
     formData.append("address", values.address ?? "");
 
     if (tenant) {
@@ -70,7 +72,6 @@ const TenantFormContent = ({
         }
 
         messageApi.success(result.message);
-
         form.resetFields();
         onSuccess();
       } catch {
@@ -91,7 +92,7 @@ const TenantFormContent = ({
         requiredMark="optional"
         disabled={isPending}
       >
-        {/* Name */}
+        {/* Nama Lengkap */}
         <Form.Item
           name="name"
           label="Nama Lengkap"
@@ -118,7 +119,7 @@ const TenantFormContent = ({
           />
         </Form.Item>
 
-        {/* Phone */}
+        {/* Nomor Telepon */}
         <Form.Item
           name="phone"
           label="Nomor Telepon"
@@ -157,34 +158,37 @@ const TenantFormContent = ({
           />
         </Form.Item>
 
-        {/* Email */}
+        {/* Jenis Identitas */}
         <Form.Item
-          name="email"
-          label="Email"
+          name="identity_type"
+          label="Jenis Identitas"
           rules={[
             {
-              type: "email",
-              message: "Format email tidak valid.",
-            },
-            {
-              max: 150,
-              message: "Email maksimal 150 karakter.",
+              required: true,
+              message: "Jenis identitas wajib dipilih.",
             },
           ]}
         >
-          <Input
-            type="email"
-            placeholder="Contoh: email@gmail.com"
-            maxLength={150}
-            autoComplete="email"
+          <Select
+            placeholder="Pilih jenis identitas"
+            options={[
+              { label: "KTP", value: "KTP" },
+              { label: "KK (Kartu Keluarga)", value: "KK" },
+              { label: "SIM", value: "SIM" },
+            ]}
           />
         </Form.Item>
 
-        {/* Identity Number */}
+        {/* Nomor Identitas */}
         <Form.Item
           name="identity_number"
           label="Nomor Identitas"
           rules={[
+            {
+              required: true,
+              whitespace: true,
+              message: "Nomor identitas wajib diisi.",
+            },
             {
               max: 100,
               message: "Nomor identitas maksimal 100 karakter.",
@@ -194,7 +198,27 @@ const TenantFormContent = ({
           <Input placeholder="Masukkan nomor identitas" maxLength={100} />
         </Form.Item>
 
-        {/* Address */}
+        {/* Tipe Penghuni */}
+        <Form.Item
+          name="occupant_type"
+          label="Tipe Penghuni"
+          rules={[
+            {
+              required: true,
+              message: "Tipe penghuni wajib dipilih.",
+            },
+          ]}
+        >
+          <Select
+            placeholder="Pilih tipe penghuni"
+            options={[
+              { label: "Single", value: "SINGLE" },
+              { label: "Pasutri", value: "COUPLE" },
+            ]}
+          />
+        </Form.Item>
+
+        {/* Alamat */}
         <Form.Item
           name="address"
           label="Alamat"

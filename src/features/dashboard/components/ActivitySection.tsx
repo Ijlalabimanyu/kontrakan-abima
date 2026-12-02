@@ -5,6 +5,8 @@ import {
   WalletOutlined,
   DollarOutlined,
   ToolOutlined,
+  CalendarOutlined,
+  UndoOutlined,
 } from "@ant-design/icons";
 import { Badge, Card, EmptyState } from "@/components/ui";
 import type {
@@ -12,7 +14,7 @@ import type {
   DashboardActivityType,
 } from "@/services/dashboard/interface";
 import {
-  formatDashboardDate,
+  formatDashboardDateTime,
   formatDashboardCompactCurrency,
 } from "../dashboard.utils";
 
@@ -23,8 +25,10 @@ interface ActivitySectionProps {
 
 interface ActivityConfig {
   label: string;
-  tone: "success" | "warning" | "info";
+  tone: "success" | "warning" | "info" | "danger";
   icon: ReactNode;
+  iconClassName: string;
+  amountClassName: string;
 }
 
 const activityConfig: Record<DashboardActivityType, ActivityConfig> = {
@@ -32,16 +36,36 @@ const activityConfig: Record<DashboardActivityType, ActivityConfig> = {
     label: "Pembayaran",
     tone: "success",
     icon: <WalletOutlined />,
+    iconClassName: "bg-success-soft text-success",
+    amountClassName: "text-success",
+  },
+  BOOKING: {
+    label: "Booking",
+    tone: "info",
+    icon: <CalendarOutlined />,
+    iconClassName: "bg-brand-soft text-brand-primary",
+    amountClassName: "text-success",
   },
   EXPENSE: {
     label: "Pengeluaran",
     tone: "warning",
     icon: <DollarOutlined />,
+    iconClassName: "bg-warning-soft text-warning",
+    amountClassName: "text-foreground",
+  },
+  REFUND: {
+    label: "Refund",
+    tone: "danger",
+    icon: <UndoOutlined />,
+    iconClassName: "bg-danger-soft text-danger",
+    amountClassName: "text-danger",
   },
   MAINTENANCE: {
     label: "Maintenance",
     tone: "info",
     icon: <ToolOutlined />,
+    iconClassName: "bg-brand-soft text-brand-primary",
+    amountClassName: "text-foreground",
   },
 };
 
@@ -49,6 +73,8 @@ export default function ActivitySection({
   activities,
   timezone,
 }: ActivitySectionProps) {
+  const visibleActivities = activities.slice(0, 6);
+
   return (
     <Card
       className="h-full"
@@ -64,7 +90,7 @@ export default function ActivitySection({
         </div>
       }
     >
-      {activities.length === 0 ? (
+      {visibleActivities.length === 0 ? (
         <EmptyState
           size="small"
           title="Belum ada aktivitas"
@@ -72,7 +98,7 @@ export default function ActivitySection({
         />
       ) : (
         <div className="space-y-5">
-          {activities.slice(0, 6).map((activity, index) => {
+          {visibleActivities.map((activity, index) => {
             const config = activityConfig[activity.type];
 
             return (
@@ -82,13 +108,14 @@ export default function ActivitySection({
                   <div
                     className={[
                       "flex h-10 w-10 items-center justify-center",
-                      "rounded-full bg-brand-soft text-brand-primary",
+                      "rounded-full",
+                      config.iconClassName,
                     ].join(" ")}
                   >
                     {config.icon}
                   </div>
 
-                  {index < Math.min(activities.length, 6) - 1 && (
+                  {index < visibleActivities.length - 1 && (
                     <div className="mt-2 min-h-5 w-px flex-1 bg-border" />
                   )}
                 </div>
@@ -104,13 +131,13 @@ export default function ActivitySection({
                   </div>
 
                   {activity.description && (
-                    <p className="break-words text-xs leading-5 text-muted">
+                    <p className="wrap-break-word text-xs leading-5 text-muted">
                       {activity.description}
                     </p>
                   )}
 
                   <p className="text-xs text-muted">
-                    {formatDashboardDate(activity.date, timezone)}
+                    {formatDashboardDateTime(activity.date, timezone)}
                   </p>
                 </div>
 
@@ -120,9 +147,7 @@ export default function ActivitySection({
                     <p
                       className={[
                         "text-sm font-semibold",
-                        activity.type === "PAYMENT"
-                          ? "text-success"
-                          : "text-foreground",
+                        config.amountClassName,
                       ].join(" ")}
                     >
                       {formatDashboardCompactCurrency(activity.amount)}

@@ -47,7 +47,7 @@ export default function ReceivableFilter({
       <Input
         allowClear
         prefix={<Search size={16} />}
-        placeholder="Cari invoice atau penyewa..."
+        placeholder="Cari invoice atau penyewa"
         value={filters.search}
         onChange={(event) => handleChange({ search: event.target.value })}
       />

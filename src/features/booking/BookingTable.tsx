@@ -6,7 +6,7 @@ import type { ColumnsType } from "antd/es/table";
 import { Badge, Button, Card, EmptyState, Tooltip } from "@/components/ui";
 import { DataTable, TablePagination, TableToolbar } from "@/components/tables";
 import { CurrencyFormatter } from "@/lib/utils";
-import type { BookingModel } from "@/services/booking/interface";
+import type { BookingListModel } from "@/services/booking/interface";
 import BookingCard from "./BookingCard";
 import BookingFilter, { type BookingFilterValues } from "./BookingFilter";
 import BookingStatusBadge from "./BookingStatusBadge";
@@ -34,7 +34,7 @@ import BookingCancelModal from "./BookingCancelModal";
 import BookingConvertModal from "./BookingConvertModal";
 
 interface BookingTableProps {
-  bookings: BookingModel[];
+  bookings: BookingListModel[];
   rooms: BookingRoomOption[];
 }
 
@@ -65,9 +65,8 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
   const [filters, setFilters] = useState(initialFilters);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [selectedBooking, setSelectedBooking] = useState<BookingModel | null>(
-    null,
-  );
+  const [selectedBooking, setSelectedBooking] =
+    useState<BookingListModel | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -150,7 +149,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
     setFormOpen(true);
   };
 
-  const handleEdit = (booking: BookingModel) => {
+  const handleEdit = (booking: BookingListModel) => {
     if (booking.status !== "PENDING_PAYMENT") return;
 
     setDetailOpen(false);
@@ -158,7 +157,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
     setFormOpen(true);
   };
 
-  const handleView = (booking: BookingModel) => {
+  const handleView = (booking: BookingListModel) => {
     setSelectedBooking(booking);
     setDetailOpen(true);
   };
@@ -189,12 +188,12 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
     };
   };
 
-  const handleRecordPayment = (booking: BookingModel) => {
+  const handleRecordPayment = (booking: BookingListModel) => {
     setSelectedBooking(booking);
     setPaymentOpen(true);
   };
 
-  const handleCancelBooking = (booking: BookingModel) => {
+  const handleCancelBooking = (booking: BookingListModel) => {
     setSelectedBooking(booking);
     setCancelOpen(true);
   };
@@ -237,7 +236,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
     };
   };
 
-  const handleConvertBooking = (booking: BookingModel) => {
+  const handleConvertBooking = (booking: BookingListModel) => {
     if (booking.status !== "CONFIRMED") return;
 
     setSelectedBooking(booking);
@@ -258,7 +257,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
     };
   };
 
-  const renderBookingActions = (booking: BookingModel) => {
+  const renderBookingActions = (booking: BookingListModel) => {
     const canEdit = booking.status === "PENDING_PAYMENT";
 
     const canRecordPayment =
@@ -335,7 +334,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
   };
 
   // Desktop columns
-  const columns: ColumnsType<BookingModel> = [
+  const columns: ColumnsType<BookingListModel> = [
     {
       title: "No.",
       key: "index",
@@ -420,7 +419,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
       dataIndex: "status",
       key: "status",
       width: 175,
-      render: (status: BookingModel["status"]) => (
+      render: (status: BookingListModel["status"]) => (
         <BookingStatusBadge status={status} />
       ),
     },
@@ -499,7 +498,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
 
       {/* Desktop DataTable */}
       <Card className="hidden md:block">
-        <DataTable<BookingModel>
+        <DataTable<BookingListModel>
           rowKey="id"
           columns={columns}
           dataSource={paginatedBookings}

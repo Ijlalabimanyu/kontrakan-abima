@@ -4,12 +4,12 @@ import { Descriptions } from "antd";
 import dayjs from "dayjs";
 import { Button, Modal } from "@/components/ui";
 import { CurrencyFormatter } from "@/lib/utils";
-import type { BookingModel } from "@/services/booking/interface";
+import type { BookingListModel } from "@/services/booking/interface";
 import BookingStatusBadge from "./BookingStatusBadge";
 
 interface BookingDetailModalProps {
   open: boolean;
-  booking: BookingModel | null;
+  booking: BookingListModel | null;
   onClose: () => void;
 }
 

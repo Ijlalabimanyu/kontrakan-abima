@@ -33,7 +33,7 @@ export default function PaymentFilter({
         allowClear
         prefix={<Search size={16} />}
         className="w-full min-w-0"
-        placeholder="Cari pembayaran, invoice, atau penyewa..."
+        placeholder="Cari pembayaran, invoice, atau penyewa"
         value={filters.search}
         onChange={(event) =>
           onChange({

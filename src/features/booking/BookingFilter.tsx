@@ -2,7 +2,10 @@
 
 import { Search } from "lucide-react";
 import { Input, Select } from "@/components/ui";
-import type { BookingModel, BookingStatus } from "@/services/booking/interface";
+import type {
+  BookingListModel,
+  BookingStatus,
+} from "@/services/booking/interface";
 
 export interface BookingFilterValues {
   search: string;
@@ -11,7 +14,7 @@ export interface BookingFilterValues {
 }
 
 interface BookingFilterProps {
-  bookings: BookingModel[];
+  bookings: BookingListModel[];
   filters: BookingFilterValues;
   onChange: (filters: BookingFilterValues) => void;
 }
@@ -41,7 +44,7 @@ export default function BookingFilter({
       <Input
         className="w-full min-w-0"
         allowClear
-        placeholder="Cari nomor booking atau penyewa..."
+        placeholder="Cari nomor booking atau penyewa"
         prefix={<Search size={16} className="text-muted" />}
         value={filters.search}
         onChange={(event) =>

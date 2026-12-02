@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { getBookingRooms, getBookings } from "@/services/booking/service";
+import { getBookingRooms, getBookingList } from "@/services/booking/service";
 import BookingTable from "@/features/booking/BookingTable";
 import BookingsLoading from "@/features/booking/BookingLoading";
 
@@ -8,7 +8,7 @@ async function BookingsContent() {
   await connection();
 
   const [bookings, rooms] = await Promise.all([
-    getBookings(),
+    getBookingList(),
     getBookingRooms(),
   ]);
 

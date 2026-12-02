@@ -20,6 +20,35 @@ interface ReceivablesSectionProps {
   timezone: string;
 }
 
+const agingConfig: Record<
+  DashboardReceivable["aging_bucket"],
+  {
+    label: string;
+    tone: "success" | "warning" | "danger" | "info";
+  }
+> = {
+  NOT_DUE: {
+    label: "Belum jatuh tempo",
+    tone: "success",
+  },
+  "1_7_DAYS": {
+    label: "Terlambat 1–7 hari",
+    tone: "warning",
+  },
+  "8_30_DAYS": {
+    label: "Terlambat 8–30 hari",
+    tone: "warning",
+  },
+  "31_60_DAYS": {
+    label: "Terlambat 31–60 hari",
+    tone: "danger",
+  },
+  OVER_60_DAYS: {
+    label: "Terlambat >60 hari",
+    tone: "danger",
+  },
+};
+
 const statusConfig: Record<
   DashboardReceivable["status"],
   {
@@ -49,46 +78,32 @@ function ReceivableItem({
   timezone: string;
 }) {
   const status = statusConfig[invoice.status];
+  const aging = agingConfig[invoice.aging_bucket];
 
   return (
-    <div className="space-y-3 border-b border-border py-4 first:pt-0 last:border-0 last:pb-0">
-      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
-        <div className="min-w-0 space-y-1">
-          <p className="text-sm font-semibold text-foreground">
-            {invoice.invoice_number}
-          </p>
+    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+      <div className="min-w-0 space-y-1">
+        <p className="text-sm font-semibold text-foreground">
+          {invoice.invoice_number}
+        </p>
 
-          <p className="text-xs text-muted">
-            Jatuh tempo {formatDashboardDate(invoice.due_date, timezone)}
-          </p>
-        </div>
+        <p className="text-xs text-muted">
+          Jatuh tempo {formatDashboardDate(invoice.due_date, timezone)}
+        </p>
 
+        {invoice.days_overdue > 0 && (
+          <p className="text-xs font-medium text-danger">
+            Terlambat {invoice.days_overdue} hari
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
         <Badge tone={status.tone} dot>
           {status.label}
         </Badge>
-      </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div>
-          <p className="text-xs text-muted">Total Tagihan</p>
-          <p className="mt-1 text-sm font-medium text-foreground">
-            {formatDashboardCurrency(invoice.amount)}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs text-muted">Sudah Dibayar</p>
-          <p className="mt-1 text-sm font-medium text-success">
-            {formatDashboardCurrency(invoice.paid_amount)}
-          </p>
-        </div>
-
-        <div className="col-span-2 sm:col-span-1">
-          <p className="text-xs text-muted">Sisa Piutang</p>
-          <p className="mt-1 text-sm font-bold text-danger">
-            {formatDashboardCurrency(invoice.remaining_amount)}
-          </p>
-        </div>
+        <Badge tone={aging.tone}>{aging.label}</Badge>
       </div>
     </div>
   );

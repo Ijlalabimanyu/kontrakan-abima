@@ -12,7 +12,7 @@ import {
   TextArea,
 } from "@/components/ui";
 import { CurrencyFormatter } from "@/lib/utils";
-import type { BookingModel } from "@/services/booking/interface";
+import type { BookingListModel } from "@/services/booking/interface";
 
 type CancellationOutcome =
   "NOT_APPLICABLE" | "FORFEITED" | "REFUNDED" | "PARTIALLY_REFUNDED";
@@ -29,7 +29,7 @@ interface CancelFormValues {
 
 interface BookingCancelModalProps {
   open: boolean;
-  booking: BookingModel | null;
+  booking: BookingListModel | null;
   onClose: () => void;
   onSuccess: () => void;
   onSubmit: (

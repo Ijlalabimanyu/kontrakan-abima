@@ -2,7 +2,6 @@
 
 import {
   CalendarOutlined,
-  MailOutlined,
   PhoneOutlined,
   UserOutlined,
   EyeOutlined,
@@ -46,7 +45,7 @@ export default function TenantCard({
           </div>
         </div>
 
-        {/* Contact Information */}
+        {/* Tenant Information */}
         <div className="space-y-3">
           <div className="flex items-start gap-2 text-sm">
             <PhoneOutlined className="mt-1 text-muted" />
@@ -55,12 +54,20 @@ export default function TenantCard({
             </span>
           </div>
 
-          {tenant.email && (
-            <div className="flex items-start gap-2 text-sm">
-              <MailOutlined className="mt-1 text-muted" />
-              <span className="break-all text-foreground">{tenant.email}</span>
-            </div>
-          )}
+          <div className="flex items-start gap-2 text-sm">
+            <UserOutlined className="mt-1 text-muted" />
+            <span className="text-foreground">
+              {tenant.identity_type || "Jenis identitas belum dipilih"}
+              {tenant.identity_number ? ` · ${tenant.identity_number}` : ""}
+            </span>
+          </div>
+
+          <div className="flex items-start gap-2 text-sm">
+            <UserOutlined className="mt-1 text-muted" />
+            <span className="text-foreground">
+              {tenant.occupant_type === "COUPLE" ? "Pasutri" : "Single"}
+            </span>
+          </div>
         </div>
 
         {/* Registered Date */}

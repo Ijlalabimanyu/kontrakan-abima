@@ -10,17 +10,17 @@ import {
 } from "lucide-react";
 import { Button, Card } from "@/components/ui";
 import { CurrencyFormatter, FormatDate } from "@/lib/utils";
-import type { BookingModel } from "@/services/booking/interface";
+import type { BookingListModel } from "@/services/booking/interface";
 import BookingStatusBadge from "./BookingStatusBadge";
 import { EditOutlined, SwapOutlined, WalletOutlined } from "@ant-design/icons";
 
 interface BookingCardProps {
-  booking: BookingModel;
-  onView: (booking: BookingModel) => void;
-  onEdit: (booking: BookingModel) => void;
-  onRecordPayment: (booking: BookingModel) => void;
-  onCancelBooking: (booking: BookingModel) => void;
-  onConvertBooking: (booking: BookingModel) => void;
+  booking: BookingListModel;
+  onView: (booking: BookingListModel) => void;
+  onEdit: (booking: BookingListModel) => void;
+  onRecordPayment: (booking: BookingListModel) => void;
+  onCancelBooking: (booking: BookingListModel) => void;
+  onConvertBooking: (booking: BookingListModel) => void;
 }
 
 export default function BookingCard({

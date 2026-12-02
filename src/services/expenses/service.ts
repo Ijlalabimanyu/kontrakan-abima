@@ -1,9 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 
-import type {
-  ExpenseFilterValues,
-  ExpenseModel,
-} from "./interface";
+import type { ExpenseFilterValues, ExpenseModel } from "./interface";
+import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 
 export async function getExpenses(
   filters?: Partial<ExpenseFilterValues>,
@@ -24,7 +22,8 @@ export async function getExpenses(
     .select("*")
     .eq("owner_id", user.id)
     .order("expense_date", { ascending: false })
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
 
   if (filters?.category) {
     query = query.eq("category", filters.category);
@@ -38,15 +37,11 @@ export async function getExpenses(
     query = query.eq("expense_date", filters.expense_date);
   }
 
-  const { data, error } = await query;
-
-  if (error) {
-    console.error("getExpenses error:", error);
-    throw new Error("Gagal mengambil data pengeluaran");
-  }
+  const data = await fetchAllRows((from, to) => query.range(from, to));
 
   const keyword = filters?.search?.trim().toLowerCase();
-  const expenses: ExpenseModel[] = (data ?? []).map((item) => ({
+
+  const expenses: ExpenseModel[] = data.map((item) => ({
     ...item,
     amount: Number(item.amount),
   }));

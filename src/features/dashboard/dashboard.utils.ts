@@ -1,14 +1,40 @@
-import dayjs from "dayjs";
 import "dayjs/locale/id";
 
-export function formatDashboardDateTime(value: string) {
-  const date = dayjs(value).locale("id");
+export function toAmount(value: number | string | null | undefined): number {
+  const amount = Number(value ?? 0);
 
-  if (!date.isValid()) {
+  return Number.isFinite(amount) ? amount : 0;
+}
+
+export function formatDashboardDateTime(
+  value: string,
+  timezone: string,
+): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
     return "Waktu tidak tersedia";
   }
 
-  return date.format("DD MMM YYYY, HH:mm");
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: timezone,
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    }).format(date);
+  }
 }
 
 export function formatDashboardCurrency(value: number): string {

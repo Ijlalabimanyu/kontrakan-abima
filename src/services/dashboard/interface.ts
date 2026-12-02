@@ -1,7 +1,23 @@
+export type ReceivableAgingBucket =
+  "NOT_DUE" | "1_7_DAYS" | "8_30_DAYS" | "31_60_DAYS" | "OVER_60_DAYS";
+
+export interface DashboardReceivable {
+  id: string;
+  invoice_number: string;
+  amount: number;
+  paid_amount: number;
+  remaining_amount: number;
+  due_date: string;
+  status: "UNPAID" | "PARTIAL" | "OVERDUE";
+  days_overdue: number;
+  aging_bucket: ReceivableAgingBucket;
+}
+
 export interface DashboardKpi {
   total_properties: number;
   total_rooms: number;
   occupied_rooms: number;
+  reserved_rooms: number;
   available_rooms: number;
   maintenance_rooms: number;
   occupancy_rate: number;
@@ -18,6 +34,7 @@ export interface PropertyOccupancy {
   property_name: string;
   total_rooms: number;
   occupied_rooms: number;
+  reserved_rooms: number;
   available_rooms: number;
   maintenance_rooms: number;
   occupancy_rate: number;
@@ -52,7 +69,8 @@ export interface DashboardMaintenance {
   room_number: string | null;
 }
 
-export type DashboardActivityType = "PAYMENT" | "EXPENSE" | "MAINTENANCE";
+export type DashboardActivityType =
+  "PAYMENT" | "BOOKING" | "EXPENSE" | "REFUND" | "MAINTENANCE";
 
 export interface DashboardActivity {
   id: string;

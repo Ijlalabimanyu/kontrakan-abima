@@ -12,7 +12,7 @@ import {
   TextArea,
 } from "@/components/ui";
 import type {
-  BookingModel,
+  BookingListModel,
   BookingRoomOption,
 } from "@/services/booking/interface";
 
@@ -29,7 +29,7 @@ interface BookingFormValues {
 
 interface BookingFormProps {
   open: boolean;
-  booking: BookingModel | null;
+  booking: BookingListModel | null;
   rooms: BookingRoomOption[];
   onClose: () => void;
   onSuccess: () => void;
@@ -39,7 +39,7 @@ interface BookingFormProps {
 }
 
 interface BookingFormContentProps {
-  booking: BookingModel | null;
+  booking: BookingListModel | null;
   rooms: BookingRoomOption[];
   onClose: () => void;
   onSuccess: () => void;

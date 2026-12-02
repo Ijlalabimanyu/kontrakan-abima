@@ -29,10 +29,18 @@ export default function TableToolbar({
   actions,
   className,
 }: TableToolbarProps) {
+  const searchPlaceholder = search?.placeholder ?? "Cari data...";
+
+  // Menyesuaikan lebar berdasarkan panjang placeholder.
+  const searchWidth = `${searchPlaceholder.length + 8}ch`;
+
   return (
     <div
-      className={["flex flex-col gap-4", className].filter(Boolean).join(" ")}
+      className={["flex min-w-0 flex-col gap-4", className]
+        .filter(Boolean)
+        .join(" ")}
     >
+      {/* Header */}
       {(title || description) && (
         <div className="space-y-1">
           {title && (
@@ -43,27 +51,40 @@ export default function TableToolbar({
         </div>
       )}
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+      {/* Toolbar Content */}
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          {/* Search */}
           {search && (
-            <Input
-              value={search.value}
-              onChange={(event) => search.onChange(event.target.value)}
-              placeholder={search.placeholder ?? "Cari data..."}
-              prefix={<SearchOutlined className="text-muted" />}
-              suffix={search.loading ? <Spin size="small" /> : undefined}
-              allowClear
-              className="w-full! sm:w-64!"
-            />
+            <div
+              className="w-full min-w-0 sm:flex-none"
+              style={{
+                width: `min(${searchWidth}, 100%)`,
+              }}
+            >
+              <Input
+                value={search.value}
+                onChange={(event) => search.onChange(event.target.value)}
+                placeholder={searchPlaceholder}
+                prefix={<SearchOutlined className="text-muted" />}
+                suffix={search.loading ? <Spin size="small" /> : undefined}
+                allowClear
+                className="w-full!"
+              />
+            </div>
           )}
 
+          {/* Filters */}
           {filters && (
-            <div className="flex flex-wrap items-center gap-2">{filters}</div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {filters}
+            </div>
           )}
         </div>
 
+        {/* Actions */}
         {actions && (
-          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
             {actions}
           </div>
         )}

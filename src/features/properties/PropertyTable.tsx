@@ -261,7 +261,7 @@ export default function PropertyTable({ properties }: PropertyTableProps) {
           search={{
             value: search,
             onChange: handleSearch,
-            placeholder: "Cari nama, alamat, atau deskripsi...",
+            placeholder: "Cari nama, alamat, atau deskripsi",
           }}
           actions={
             <Button

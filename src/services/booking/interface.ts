@@ -3,6 +3,8 @@ export type BookingStatus =
 
 export type BookingPaymentMethod = "CASH" | "TRANSFER" | "QRIS";
 
+export type BookingListModel = Omit<BookingModel, "payments" | "refunds">;
+
 export type BookingCancellationOutcome =
   "NOT_APPLICABLE" | "FORFEITED" | "REFUNDED" | "PARTIALLY_REFUNDED";
 

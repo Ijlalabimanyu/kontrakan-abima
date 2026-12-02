@@ -19,7 +19,7 @@ export default function ContractFilter({
       <Input
         allowClear
         className="w-full min-w-0"
-        placeholder="Cari penyewa, properti, atau kamar..."
+        placeholder="Cari penyewa, properti, atau kamar"
         prefix={<Search size={16} className="text-muted" />}
         value={filters.search}
         onChange={(event) =>

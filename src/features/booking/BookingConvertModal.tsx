@@ -5,7 +5,7 @@ import { DatePicker, Form, message } from "antd";
 import dayjs from "dayjs";
 import { Button, Input, Modal, NumberInput, TextArea } from "@/components/ui";
 import { CurrencyFormatter } from "@/lib/utils";
-import type { BookingModel } from "@/services/booking/interface";
+import type { BookingListModel } from "@/services/booking/interface";
 
 interface ConvertFormValues {
   payment_due_day: number;
@@ -16,7 +16,7 @@ interface ConvertFormValues {
 
 interface BookingConvertModalProps {
   open: boolean;
-  booking: BookingModel | null;
+  booking: BookingListModel | null;
   onClose: () => void;
   onSuccess: () => void;
   onSubmit: (

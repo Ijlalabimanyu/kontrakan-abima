@@ -77,7 +77,7 @@ export default function FinanceExpenseFilter({
       <Input
         allowClear
         prefix={<Search size={16} />}
-        placeholder="Cari transaksi atau deskripsi..."
+        placeholder="Cari transaksi atau deskripsi"
         value={filters.search}
         onChange={(event) => handleChange({ search: event.target.value })}
       />

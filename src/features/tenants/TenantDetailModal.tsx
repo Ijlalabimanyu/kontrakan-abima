@@ -74,14 +74,20 @@ export default function TenantDetailModal({
               children: tenant.phone || "Belum diisi",
             },
             {
-              key: "email",
-              label: "Email",
-              children: tenant.email || "Belum diisi",
+              key: "identity_type",
+              label: "Jenis Identitas",
+              children: tenant.identity_type || "Belum dipilih",
             },
             {
-              key: "identity",
+              key: "identity_number",
               label: "Nomor Identitas",
               children: tenant.identity_number || "Belum diisi",
+            },
+            {
+              key: "occupant_type",
+              label: "Tipe Penghuni",
+              children:
+                tenant.occupant_type === "COUPLE" ? "Pasutri" : "Single",
             },
             {
               key: "address",

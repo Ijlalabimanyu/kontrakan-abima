@@ -22,19 +22,19 @@ export const tenantSchema = z.object({
       );
     }, "Format nomor telepon tidak valid"),
 
-  email: z
-    .string()
-    .trim()
-    .max(150, "Email maksimal 150 karakter")
-    .refine(
-      (value) => !value || z.email().safeParse(value).success,
-      "Format email tidak valid",
-    ),
+  identity_type: z.enum(["KTP", "KK", "SIM"], {
+    message: "Jenis identitas wajib dipilih",
+  }),
 
   identity_number: z
     .string()
     .trim()
+    .min(1, "Nomor identitas wajib diisi")
     .max(100, "Nomor identitas maksimal 100 karakter"),
+
+  occupant_type: z.enum(["SINGLE", "COUPLE"], {
+    message: "Tipe penghuni wajib dipilih",
+  }),
 
   address: z.string().trim().max(1000, "Alamat maksimal 1000 karakter"),
 });

@@ -1,5 +1,5 @@
 import type { DashboardAnalytics } from "@/services/dashboard/interface";
-import { formatDashboardDate } from "./dashboard.utils";
+import { formatDashboardDateTime } from "./dashboard.utils";
 import DashboardKpiGrid from "./components/DashboardKpiGrid";
 import OccupancyOverview from "./components/OccupancyOverview";
 import FinancialTrend from "./components/FinancialTrend";
@@ -43,7 +43,7 @@ export default function DashboardView({ dashboard }: DashboardViewProps) {
           <p>Data diperbarui</p>
 
           <p className="mt-1 font-semibold text-foreground">
-            {formatDashboardDate(generated_at, timezone)}
+            {formatDashboardDateTime(generated_at, timezone)}
           </p>
         </div>
       </header>

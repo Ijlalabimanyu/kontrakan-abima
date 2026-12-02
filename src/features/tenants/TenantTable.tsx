@@ -64,7 +64,10 @@ export default function TenantTable({ tenants }: TenantTableProps) {
     return tenants.filter(
       (tenant) =>
         tenant.name.toLocaleLowerCase("id-ID").includes(keyword) ||
-        (tenant.phone ?? "").toLocaleLowerCase("id-ID").includes(keyword),
+        (tenant.phone ?? "").toLocaleLowerCase("id-ID").includes(keyword) ||
+        (tenant.identity_number ?? "")
+          .toLocaleLowerCase("id-ID")
+          .includes(keyword),
     );
   }, [tenants, search]);
 
@@ -170,10 +173,10 @@ export default function TenantTable({ tenants }: TenantTableProps) {
       ),
     },
     {
-      title: "Email",
-      dataIndex: "email",
-      key: "email",
-      width: 200,
+      title: "Jenis Identitas",
+      dataIndex: "identity_type",
+      key: "identity_type",
+      width: 150,
       render: (value: string | null) => (
         <span className="text-sm text-muted">{value || "-"}</span>
       ),
@@ -185,6 +188,17 @@ export default function TenantTable({ tenants }: TenantTableProps) {
       width: 170,
       render: (value: string | null) => (
         <span className="text-sm text-muted">{value || "-"}</span>
+      ),
+    },
+    {
+      title: "Tipe Penghuni",
+      dataIndex: "occupant_type",
+      key: "occupant_type",
+      width: 140,
+      render: (value: "SINGLE" | "COUPLE") => (
+        <span className="text-sm text-foreground">
+          {value === "COUPLE" ? "Pasutri" : "Single"}
+        </span>
       ),
     },
     {
@@ -276,7 +290,7 @@ export default function TenantTable({ tenants }: TenantTableProps) {
             dataSource={paginatedTenants}
             pagination={false}
             loading={isDeleteLoading}
-            scroll={{ x: 1050 }}
+            scroll={{ x: 1150 }}
             emptyTitle={
               tenants.length === 0
                 ? "Belum ada penyewa"

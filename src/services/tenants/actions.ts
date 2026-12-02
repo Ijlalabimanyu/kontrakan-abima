@@ -28,8 +28,9 @@ function validateTenantData(formData: FormData) {
   return tenantSchema.safeParse({
     name: formData.get("name"),
     phone: formData.get("phone"),
-    email: formData.get("email") ?? "",
-    identity_number: formData.get("identity_number") ?? "",
+    identity_type: formData.get("identity_type"),
+    identity_number: formData.get("identity_number"),
+    occupant_type: formData.get("occupant_type"),
     address: formData.get("address") ?? "",
   });
 }
@@ -37,15 +38,17 @@ function validateTenantData(formData: FormData) {
 function normalizeTenantData(data: {
   name: string;
   phone: string;
-  email: string;
+  identity_type: "KTP" | "KK" | "SIM";
   identity_number: string;
+  occupant_type: "SINGLE" | "COUPLE";
   address: string;
 }) {
   return {
     name: data.name,
     phone: data.phone,
-    email: data.email || null,
-    identity_number: data.identity_number || null,
+    identity_type: data.identity_type,
+    identity_number: data.identity_number,
+    occupant_type: data.occupant_type,
     address: data.address || null,
   };
 }

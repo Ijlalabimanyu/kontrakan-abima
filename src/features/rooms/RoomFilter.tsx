@@ -22,7 +22,7 @@ export default function RoomFilter({
       <Input
         className="w-full min-w-0"
         allowClear
-        placeholder="Cari nomor kamar..."
+        placeholder="Cari nomor kamar"
         prefix={<Search size={16} className="text-muted" />}
         value={filters.search}
         onChange={(event) =>

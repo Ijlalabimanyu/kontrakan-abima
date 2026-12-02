@@ -13,7 +13,7 @@ export default function TenantFilter({ search, onSearch }: TenantFilterProps) {
     <Input
       allowClear
       prefix={<Search size={16} className="text-muted" />}
-      placeholder="Cari nama atau nomor telepon penyewa..."
+      placeholder="Cari nama, telepon, atau nomor identitas"
       value={search}
       onChange={(event) => onSearch(event.target.value)}
       className="w-full! sm:w-96!"

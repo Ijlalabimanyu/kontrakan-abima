@@ -37,7 +37,7 @@ export default function InvoiceFilter({
         allowClear
         className="w-full min-w-0"
         prefix={<Search size={16} />}
-        placeholder="Cari invoice, penyewa, atau kamar..."
+        placeholder="Cari invoice, penyewa, atau kamar"
         value={filters.search}
         onChange={(event) =>
           onChange({
