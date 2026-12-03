@@ -16,6 +16,9 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   title: "Rumaio",
   description: "Property Management System",
+  icons: {
+    icon: "/images/rumaio-icon.png",
+  },
 };
 
 export default function RootLayout({
