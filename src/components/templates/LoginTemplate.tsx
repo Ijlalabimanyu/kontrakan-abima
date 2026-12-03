@@ -12,12 +12,11 @@ export default function LoginTemplate({ children }: { children: ReactNode }) {
           <Image
             src="/images/rumaio-logo.png"
             alt="Rumaio"
-            width={64}
-            height={64}
+            width={320}
+            height={80}
             priority
-            className="mx-auto mb-3"
+            className="mx-auto mb-4 h-auto w-full max-w-80"
           />
-          <Typography.Title level={3}>RUMAIO</Typography.Title>
           <Typography.Text type="secondary">
             Silakan login untuk mengelola kontrakan Anda.
           </Typography.Text>
