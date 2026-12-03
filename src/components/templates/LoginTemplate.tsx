@@ -13,7 +13,7 @@ export default function LoginTemplate({ children }: { children: ReactNode }) {
             src="/images/rumaio-logo.png"
             alt="Rumaio"
             width={320}
-            height={80}
+            height={84}
             priority
             className="mx-auto mb-4 h-auto w-full max-w-80"
           />
