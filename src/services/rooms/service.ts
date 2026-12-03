@@ -1,12 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { RoomModel } from "./interfaces";
 
-function getJakartaDate() {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-  }).format(new Date());
-}
-
 export async function getRooms(): Promise<RoomModel[]> {
   const supabase = await createClient();
 
@@ -17,8 +11,6 @@ export async function getRooms(): Promise<RoomModel[]> {
   if (!user) {
     throw new Error("Unauthorized");
   }
-
-  const today = getJakartaDate();
 
   const [roomsResult, propertiesResult, contractsResult] = await Promise.all([
     supabase
@@ -33,9 +25,7 @@ export async function getRooms(): Promise<RoomModel[]> {
       .from("rental_contracts")
       .select("room_id")
       .eq("owner_id", user.id)
-      .eq("status", "ACTIVE")
-      .lte("start_date", today)
-      .or(`end_date.is.null,end_date.gte.${today}`),
+      .eq("status", "ACTIVE"),
   ]);
 
   if (roomsResult.error) {

@@ -5,12 +5,6 @@ import {
   ContractTenantOption,
 } from "./interface";
 
-function getJakartaDate() {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-  }).format(new Date());
-}
-
 export async function getContracts(): Promise<ContractModel[]> {
   const supabase = await createClient();
 
@@ -100,17 +94,6 @@ export async function getContractRooms(): Promise<ContractRoomOption[]> {
     contractsResult.data.map((contract) => contract.room_id),
   );
 
-  const today = getJakartaDate();
-  const occupiedRoomIds = new Set(
-    contractsResult.data
-      .filter(
-        (contract) =>
-          contract.start_date <= today &&
-          (!contract.end_date || contract.end_date >= today),
-      )
-      .map((contract) => contract.room_id),
-  );
-
   const propertyMap = new Map(
     propertiesResult.data.map((property) => [property.id, property.name]),
   );
@@ -123,7 +106,7 @@ export async function getContractRooms(): Promise<ContractRoomOption[]> {
     status:
       room.status === "MAINTENANCE"
         ? "MAINTENANCE"
-        : occupiedRoomIds.has(room.id)
+        : activeRoomIds.has(room.id)
           ? "OCCUPIED"
           : "AVAILABLE",
     hasActiveContract: activeRoomIds.has(room.id),
@@ -139,15 +122,30 @@ export async function getContractTenants(): Promise<ContractTenantOption[]> {
 
   if (!user) throw new Error("Unauthorized");
 
-  const { data, error } = await supabase
-    .from("tenants")
-    .select("id, name, phone")
-    .eq("owner_id", user.id)
-    .order("name");
+  const [tenantsResult, contractsResult] = await Promise.all([
+    supabase
+      .from("tenants")
+      .select("id, name, phone")
+      .eq("owner_id", user.id)
+      .order("name"),
 
-  if (error) throw new Error(error.message);
+    supabase
+      .from("rental_contracts")
+      .select("tenant_id")
+      .eq("owner_id", user.id)
+      .eq("status", "ACTIVE"),
+  ]);
 
-  return data ?? [];
+  if (tenantsResult.error) throw new Error(tenantsResult.error.message);
+  if (contractsResult.error) throw new Error(contractsResult.error.message);
+
+  const assignedTenantIds = new Set(
+    contractsResult.data.map((contract) => contract.tenant_id),
+  );
+
+  return tenantsResult.data.filter(
+    (tenant) => !assignedTenantIds.has(tenant.id),
+  );
 }
 
 export async function getRoomContractHistory(roomId: string) {

@@ -68,6 +68,18 @@ const ContractFormContent = ({
     return room.status === "AVAILABLE" || room.id === contract?.room_id;
   });
 
+  const availableTenants =
+    contract && !tenants.some((tenant) => tenant.id === contract.tenant_id)
+      ? [
+          ...tenants,
+          {
+            id: contract.tenant_id,
+            name: contract.tenant_name,
+            phone: contract.tenant_phone,
+          },
+        ]
+      : tenants;
+
   const initialValues: Partial<ContractFormInput> = {
     room_id: contract?.room_id,
     tenant_id: contract?.tenant_id,
@@ -182,7 +194,7 @@ const ContractFormContent = ({
             showSearch
             optionFilterProp="label"
             placeholder="Pilih penyewa"
-            options={tenants.map((tenant) => ({
+            options={availableTenants.map((tenant) => ({
               label: tenant.name,
               value: tenant.id,
             }))}
@@ -257,6 +269,7 @@ const ContractFormContent = ({
           ]}
         >
           <NumberInput
+            disabled
             min={1}
             precision={2}
             placeholder="Masukkan harga sewa"
