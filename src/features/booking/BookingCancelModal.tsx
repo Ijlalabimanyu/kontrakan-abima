@@ -63,7 +63,7 @@ export default function BookingCancelModal({
       refund_date: dayjs(),
       payment_method: "TRANSFER",
     });
-  }, [open, booking?.id, booking?.paid_amount, form]);
+  }, [open, booking, hasPayment, form]);
 
   if (!booking) return null;
 

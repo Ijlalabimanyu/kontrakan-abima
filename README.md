@@ -1,5 +1,27 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## End-to-end testing
+
+Playwright runs the E2E tests against a local Next.js server in Chromium:
+
+```bash
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+The initial tests cover the login form and its required fields. To run tests
+interactively or view the HTML report:
+
+```bash
+pnpm test:e2e:ui
+pnpm test:e2e:report
+```
+
+The login page requires the Supabase URL and publishable key configured in
+`.env.local`. Use a dedicated test or staging Supabase project for E2E work;
+never point tests that may create or change data at production. Keep test
+credentials out of Git.
+
 ## Getting Started
 
 First, run the development server:
