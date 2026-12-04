@@ -43,7 +43,7 @@ export default function PaymentDetailModal({
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!open || !payment) return;
@@ -112,7 +112,16 @@ export default function PaymentDetailModal({
       width={600}
       footer={null}
     >
-      <Spin spinning={loading}>
+      {loading ? (
+        <div
+          className="flex min-h-56 items-center justify-center gap-3"
+          role="status"
+          aria-live="polite"
+        >
+          <Spin size="large" />
+          <span>Memuat detail pembayaran...</span>
+        </div>
+      ) : (
         <div className="space-y-4">
           {/* Nomor Pembayaran */}
           <div>
@@ -241,7 +250,7 @@ export default function PaymentDetailModal({
             </Button>
           </div>
         </div>
-      </Spin>
+      )}
     </Modal>
   );
 }

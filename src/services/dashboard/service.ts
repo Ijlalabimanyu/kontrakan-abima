@@ -23,6 +23,8 @@ import {
   getOwnerTimezone,
 } from "@/lib/supabase/timezone";
 import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
+import { getInvoiceSettlementBalances } from "@/services/payments/service";
+import { getTenantCreditLedger } from "@/services/credits/service";
 
 function getLastSixMonths(currentDate: string): DashboardFinancialTrend[] {
   const [year, month] = currentDate.slice(0, 7).split("-").map(Number);
@@ -91,6 +93,7 @@ export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
     invoicePayments,
     operationalExpenses,
     bookings,
+    tenantCredits,
   ] = await Promise.all([
     // Properties
     fetchAllRows((from, to) =>
@@ -146,7 +149,13 @@ export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
     getPayments(),
     getExpenses(),
     getBookings(),
+    getTenantCreditLedger(),
   ]);
+  const invoiceBalances = await getInvoiceSettlementBalances(
+    supabase,
+    user.id,
+    invoices.map((invoice) => ({ id: invoice.id, amount: invoice.amount })),
+  );
 
   // -------------------------------------------------------
   // 2. Shared financial aggregation
@@ -160,60 +169,41 @@ export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
   // 3. Occupancy
   // -------------------------------------------------------
 
-  const occupiedRoomIds = new Set<string>();
+  const roomStatusById = new Map(rooms.map((room) => [room.id, room.status]));
+  const occupiedRoomIds = new Set(
+    rooms
+      .filter((room) => room.status === "OCCUPIED")
+      .map((room) => room.id),
+  );
   const reservedRoomIds = new Set<string>();
-  const activeTenantIds = new Set<string>();
+  // Kontrak ACTIVE dihitung sekali per penyewa, terlepas dari tanggal sewanya.
+  const activeTenantIds = new Set(
+    contracts.map((contract) => contract.tenant_id),
+  );
 
   contracts.forEach((contract) => {
-    // Kontrak yang sudah berakhir tidak dihitung.
-    // end_date bersifat inklusif: kamar masih ditempati
-    // sampai tanggal akhir kontrak.
     const hasNotEnded = !contract.end_date || contract.end_date >= today;
 
-    if (!hasNotEnded) return;
-
-    if (contract.start_date <= today) {
-      // Kontrak yang sudah dimulai.
-      occupiedRoomIds.add(contract.room_id);
-
-      // Jika ada data kontrak ganda untuk kamar yang sama,
-      // kontrak berjalan memiliki prioritas atas reserved.
-      reservedRoomIds.delete(contract.room_id);
-
-      activeTenantIds.add(contract.tenant_id);
-      return;
-    }
-
-    // Kontrak masa depan.
-    // Jangan menimpa kamar yang sudah memiliki kontrak berjalan.
-    if (!occupiedRoomIds.has(contract.room_id)) {
+    if (
+      hasNotEnded &&
+      contract.start_date > today &&
+      roomStatusById.get(contract.room_id) === "AVAILABLE"
+    ) {
       reservedRoomIds.add(contract.room_id);
     }
   });
 
-  // Maintenance hanya dihitung jika tidak memiliki kontrak
-  // yang sedang berlaku maupun kontrak masa depan.
   const maintenanceRoomIds = new Set(
     rooms
-      .filter(
-        (room) =>
-          room.status === "MAINTENANCE" &&
-          !occupiedRoomIds.has(room.id) &&
-          !reservedRoomIds.has(room.id),
-      )
+      .filter((room) => room.status === "MAINTENANCE")
       .map((room) => room.id),
   );
 
-  // Sisa kamar yang tidak masuk kategori occupied,
-  // reserved, maupun maintenance dikategorikan available.
-  // Ini membuat empat kategori saling eksklusif.
   const availableRoomIds = new Set(
     rooms
       .filter(
         (room) =>
-          !occupiedRoomIds.has(room.id) &&
-          !reservedRoomIds.has(room.id) &&
-          !maintenanceRoomIds.has(room.id),
+          room.status === "AVAILABLE" && !reservedRoomIds.has(room.id),
       )
       .map((room) => room.id),
   );
@@ -327,26 +317,21 @@ export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
   // 5. Receivables
   // -------------------------------------------------------
 
-  const paidByInvoice = new Map<string, number>();
-
-  invoicePayments.forEach((payment) => {
-    const current = paidByInvoice.get(payment.invoice_id) ?? 0;
-
-    paidByInvoice.set(payment.invoice_id, current + toAmount(payment.amount));
-  });
-
   const receivables: DashboardReceivable[] = invoices
     .map((invoice) => {
-      const paidAmount = paidByInvoice.get(invoice.id) ?? 0;
-      const remaining = Math.max(0, toAmount(invoice.amount) - paidAmount);
+      const balance = invoiceBalances.get(invoice.id);
+      const paidAmount = balance?.cashPaid ?? 0;
+      const creditApplied = balance?.creditApplied ?? 0;
+      const remaining = balance?.remaining ?? 0;
 
       const daysOverdue = getDaysOverdue(invoice.due_date, today);
 
       return {
         id: invoice.id,
         invoice_number: invoice.invoice_number,
-        amount: toAmount(invoice.amount),
+        amount: balance?.obligation ?? toAmount(invoice.amount),
         paid_amount: paidAmount,
+        credit_applied_amount: creditApplied,
         remaining_amount: remaining,
         due_date: invoice.due_date,
         status: daysOverdue > 0 ? "OVERDUE" : invoice.status,
@@ -373,6 +358,22 @@ export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
   const overdueInvoices = receivables.filter(
     (invoice) => invoice.status === "OVERDUE",
   ).length;
+  const creditEntryTypes = new Map(
+    tenantCredits.map((entry) => [entry.id, entry.entry_type]),
+  );
+  const creditAppliedThisMonth = tenantCredits.reduce((total, entry) => {
+    const entryDate = getDateInTimezone(new Date(entry.created_at), timezone);
+    if (getMonthKey(entryDate) !== currentMonth) return total;
+    if (entry.entry_type === "APPLY") return total + Number(entry.amount);
+    if (
+      entry.entry_type === "REVERSAL" &&
+      entry.reverses_entry_id &&
+      creditEntryTypes.get(entry.reverses_entry_id) === "APPLY"
+    ) {
+      return total - Number(entry.amount);
+    }
+    return total;
+  }, 0);
 
   // -------------------------------------------------------
   // 6. Maintenance
@@ -476,6 +477,7 @@ export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
       occupancy_rate: occupancyRate,
       active_tenants: activeTenantIds.size,
       income_this_month: monthlyIncome,
+      credit_applied_this_month: creditAppliedThisMonth,
       expenses_this_month: monthlyExpenses,
       net_profit_this_month: monthlyIncome - monthlyExpenses,
       outstanding_receivables: outstandingReceivables,

@@ -14,12 +14,6 @@ const initialState: RoomActionState = {
   message: "",
 };
 
-function getJakartaDate() {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-  }).format(new Date());
-}
-
 async function getAuthenticatedUser() {
   const supabase = await createClient();
 
@@ -158,55 +152,14 @@ export async function updateRoom(
     };
   }
 
-  // Check current room status.
-  const { data: existingRoom, error: findError } = await supabase
-    .from("rooms")
-    .select("id, status")
-    .eq("id", roomId)
-    .eq("owner_id", user.id)
-    .maybeSingle();
-
-  if (findError || !existingRoom) {
-    return {
-      ...initialState,
-      message: "Kamar tidak ditemukan",
-    };
-  }
-
-  const today = getJakartaDate();
-  const { data: currentContracts, error: contractError } = await supabase
-    .from("rental_contracts")
-    .select("room_id")
-    .eq("room_id", roomId)
-    .eq("owner_id", user.id)
-    .eq("status", "ACTIVE")
-    .lte("start_date", today)
-    .or(`end_date.is.null,end_date.gte.${today}`);
-
-  if (contractError) {
-    return {
-      ...initialState,
-      message: contractError.message,
-    };
-  }
-
-  const isCurrentlyOccupied =
-    existingRoom.status === "OCCUPIED" || (currentContracts?.length ?? 0) > 0;
-
-  const updateData = {
-    property_id: parsed.data.property_id,
-    room_number: parsed.data.room_number,
-    monthly_price: Number(parsed.data.monthly_price),
-    description: parsed.data.description || null,
-    updated_at: new Date().toISOString(),
-    ...(isCurrentlyOccupied ? {} : { status: parsed.data.status }),
-  };
-
-  const { error } = await supabase
-    .from("rooms")
-    .update(updateData)
-    .eq("id", roomId)
-    .eq("owner_id", user.id);
+  const { error } = await supabase.rpc("update_room_details", {
+    p_room_id: roomId,
+    p_property_id: parsed.data.property_id,
+    p_room_number: parsed.data.room_number,
+    p_monthly_price: Number(parsed.data.monthly_price),
+    p_status: parsed.data.status,
+    p_description: parsed.data.description || null,
+  });
 
   if (error) {
     if (error.code === "23505") {
@@ -216,13 +169,12 @@ export async function updateRoom(
       };
     }
 
-    return {
-      ...initialState,
-      message: error.message,
-    };
+    return { ...initialState, message: error.message };
   }
 
   revalidatePath("/rooms");
+  revalidatePath("/contracts");
+  revalidatePath("/bookings");
   revalidatePath("/dashboard");
 
   return {

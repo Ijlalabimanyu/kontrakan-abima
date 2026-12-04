@@ -21,6 +21,7 @@ interface ContractFormProps {
   contract: ContractModel | null;
   rooms: ContractRoomOption[];
   tenants: ContractTenantOption[];
+  ownerToday: string;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -43,6 +44,7 @@ interface ContractFormContentProps {
   contract: ContractModel | null;
   rooms: ContractRoomOption[];
   tenants: ContractTenantOption[];
+  ownerToday: string;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -51,6 +53,7 @@ const ContractFormContent = ({
   contract,
   rooms,
   tenants,
+  ownerToday,
   onClose,
   onSuccess,
 }: ContractFormContentProps) => {
@@ -59,13 +62,9 @@ const ContractFormContent = ({
   const [messageApi, contextHolder] = message.useMessage();
 
   const availableRooms = rooms.filter((room) => {
-    if (room.status === "MAINTENANCE") return false;
+    if (room.id === contract?.room_id) return true;
 
-    if (room.hasActiveContract && room.id !== contract?.room_id) {
-      return false;
-    }
-
-    return room.status === "AVAILABLE" || room.id === contract?.room_id;
+    return room.status === "AVAILABLE" && !room.hasActiveContract;
   });
 
   const availableTenants =
@@ -83,7 +82,7 @@ const ContractFormContent = ({
   const initialValues: Partial<ContractFormInput> = {
     room_id: contract?.room_id,
     tenant_id: contract?.tenant_id,
-    start_date: contract ? dayjs(contract.start_date) : dayjs(),
+    start_date: contract ? dayjs(contract.start_date) : dayjs(ownerToday),
     end_date: contract?.end_date ? dayjs(contract.end_date) : null,
     monthly_price: contract?.monthly_price,
     payment_due_day: contract?.payment_due_day ?? 1,
@@ -353,6 +352,7 @@ export default function ContractForm({
   contract,
   rooms,
   tenants,
+  ownerToday,
   onClose,
   onSuccess,
 }: ContractFormProps) {
@@ -394,6 +394,7 @@ export default function ContractForm({
           contract={contract}
           rooms={rooms}
           tenants={tenants}
+          ownerToday={ownerToday}
           onClose={onClose}
           onSuccess={onSuccess}
         />

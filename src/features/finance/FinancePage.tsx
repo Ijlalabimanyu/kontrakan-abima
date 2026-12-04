@@ -11,12 +11,18 @@ import FinanceExpenseTable from "./expenses/FinanceExpenseTable";
 import FinanceSummary from "./FinanceSummary";
 import PaymentHistoryTable from "./payments/PaymentHistoryTable";
 import ReceivableTable from "./receivables/ReceivableTable";
+import CreditLedgerTable from "./credits/CreditLedgerTable";
 
 interface FinancePageProps {
   data: FinancePageData;
 }
 
-type FinanceTab = "summary" | "receivables" | "income" | "expenses";
+type FinanceTab =
+  | "summary"
+  | "receivables"
+  | "income"
+  | "expenses"
+  | "credits";
 
 export default function FinancePage({ data }: FinancePageProps) {
   const [selectedPeriod, setSelectedPeriod] = useState(data.current_period);
@@ -38,6 +44,14 @@ export default function FinancePage({ data }: FinancePageProps) {
     [data.expenses, selectedPeriod],
   );
 
+  const filteredCredits = useMemo(
+    () =>
+      data.credits.filter((entry) =>
+        entry.transaction_date.startsWith(selectedPeriod),
+      ),
+    [data.credits, selectedPeriod],
+  );
+
   const periodSummary = useMemo<FinanceSummaryModel>(() => {
     const totalIncome = filteredPayments.reduce(
       (total, payment) => total + Number(payment.amount),
@@ -48,6 +62,23 @@ export default function FinancePage({ data }: FinancePageProps) {
       (total, expense) => total + Number(expense.amount),
       0,
     );
+    const creditEntryTypes = new Map(
+      data.credits.map((entry) => [entry.id, entry.entry_type]),
+    );
+    const totalCreditActivity = (
+      type: "ISSUE" | "APPLY" | "REFUND",
+    ) =>
+      filteredCredits.reduce((total, entry) => {
+        if (entry.entry_type === type) return total + entry.amount;
+        if (
+          entry.entry_type === "REVERSAL" &&
+          entry.reverses_entry_id &&
+          creditEntryTypes.get(entry.reverses_entry_id) === type
+        ) {
+          return total - entry.amount;
+        }
+        return total;
+      }, 0);
 
     return {
       ...data.summary,
@@ -55,8 +86,17 @@ export default function FinancePage({ data }: FinancePageProps) {
       total_expenses_this_month: totalExpenses,
       net_profit_this_month: totalIncome - totalExpenses,
       total_payments_this_month: filteredPayments.length,
+      credit_issued_this_month: totalCreditActivity("ISSUE"),
+      credit_applied_this_month: totalCreditActivity("APPLY"),
+      credit_refunded_this_month: totalCreditActivity("REFUND"),
     };
-  }, [data.summary, filteredPayments, filteredExpenses]);
+  }, [
+    data.summary,
+    data.credits,
+    filteredPayments,
+    filteredExpenses,
+    filteredCredits,
+  ]);
 
   const tabs: {
     key: FinanceTab;
@@ -81,6 +121,11 @@ export default function FinancePage({ data }: FinancePageProps) {
       key: "expenses",
       label: "Pengeluaran",
       count: filteredExpenses.length,
+    },
+    {
+      key: "credits",
+      label: "Kredit non-tunai",
+      count: filteredCredits.length,
     },
   ];
 
@@ -170,6 +215,13 @@ export default function FinancePage({ data }: FinancePageProps) {
 
         {activeTab === "expenses" && (
           <FinanceExpenseTable data={filteredExpenses} />
+        )}
+
+        {activeTab === "credits" && (
+          <CreditLedgerTable
+            data={filteredCredits}
+            balances={data.credit_balances}
+          />
         )}
       </div>
     </div>

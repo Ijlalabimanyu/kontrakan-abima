@@ -20,6 +20,7 @@ import { CurrencyFormatter } from "@/lib/utils";
 
 interface InvoiceTableProps {
   invoices: InvoiceModel[];
+  ownerToday: string;
 }
 
 const initialFilters: InvoiceFilterValues = {
@@ -28,7 +29,10 @@ const initialFilters: InvoiceFilterValues = {
   billing_period: null,
 };
 
-export default function InvoiceTable({ invoices }: InvoiceTableProps) {
+export default function InvoiceTable({
+  invoices,
+  ownerToday,
+}: InvoiceTableProps) {
   // Filters
   const [filters, setFilters] = useState<InvoiceFilterValues>(initialFilters);
 
@@ -290,11 +294,13 @@ export default function InvoiceTable({ invoices }: InvoiceTableProps) {
       {/* Generate Invoice */}
       <GenerateInvoiceModal
         open={generateModalOpen}
+        ownerToday={ownerToday}
         onClose={() => setGenerateModalOpen(false)}
       />
 
       {/* Invoice Detail */}
       <InvoiceDetailModal
+        key={selectedInvoice?.id ?? "no-invoice"}
         open={!!selectedInvoice}
         invoice={selectedInvoice}
         onClose={() => setSelectedInvoice(null)}

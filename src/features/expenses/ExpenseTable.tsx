@@ -5,15 +5,14 @@ import {
   Button,
   Card,
   DatePicker,
-  Empty,
   Input,
   Popconfirm,
   Select,
   Space,
-  Table,
   message,
 } from "antd";
 import type { TableColumnsType } from "antd";
+import { DataTable } from "@/components/tables";
 import {
   DeleteOutlined,
   EditOutlined,
@@ -177,32 +176,41 @@ export default function ExpenseTable({ data }: ExpenseTableProps) {
       width: 130,
       render: (_, expense) => (
         <Space>
-          <Button
-            type="text"
-            aria-label={`Edit ${expense.expense_number}`}
-            icon={<EditOutlined />}
-            onClick={() => {
-              setSelectedExpense(expense);
-              setFormOpen(true);
-            }}
-          />
-          <Popconfirm
-            title="Hapus pengeluaran ini?"
-            description={expense.expense_number}
-            okText="Hapus"
-            cancelText="Batal"
-            okButtonProps={{ danger: true, loading: deletingId === expense.id }}
-            disabled={deletingId !== null}
-            onConfirm={() => void handleDelete(expense.id)}
-          >
-            <Button
-              type="text"
-              danger
-              aria-label={`Hapus ${expense.expense_number}`}
-              icon={<DeleteOutlined />}
-              disabled={deletingId !== null}
-            />
-          </Popconfirm>
+          {expense.source_credit_ledger_id ? (
+            <span className="text-xs text-muted">Terkait ledger kredit</span>
+          ) : (
+            <>
+              <Button
+                type="text"
+                aria-label={`Edit ${expense.expense_number}`}
+                icon={<EditOutlined />}
+                onClick={() => {
+                  setSelectedExpense(expense);
+                  setFormOpen(true);
+                }}
+              />
+              <Popconfirm
+                title="Hapus pengeluaran ini?"
+                description={expense.expense_number}
+                okText="Hapus"
+                cancelText="Batal"
+                okButtonProps={{
+                  danger: true,
+                  loading: deletingId === expense.id,
+                }}
+                disabled={deletingId !== null}
+                onConfirm={() => void handleDelete(expense.id)}
+              >
+                <Button
+                  type="text"
+                  danger
+                  aria-label={`Hapus ${expense.expense_number}`}
+                  icon={<DeleteOutlined />}
+                  disabled={deletingId !== null}
+                />
+              </Popconfirm>
+            </>
+          )}
         </Space>
       ),
     },
@@ -285,7 +293,7 @@ export default function ExpenseTable({ data }: ExpenseTableProps) {
           />
         </div>
 
-        <Table<ExpenseModel>
+        <DataTable<ExpenseModel>
           rowKey="id"
           columns={columns}
           dataSource={filteredExpenses}
@@ -296,7 +304,7 @@ export default function ExpenseTable({ data }: ExpenseTableProps) {
             showTotal: (total) => `Total ${total} pengeluaran`,
           }}
           locale={{
-            emptyText: <Empty description="Belum ada pengeluaran" />,
+            emptyText: "Belum ada pengeluaran",
           }}
         />
       </Card>

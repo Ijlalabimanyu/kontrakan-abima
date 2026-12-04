@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { tenantSchema } from "@/services/tenants/schema";
+import { getTenantById } from "@/services/tenants/service";
+import type { TenantModel } from "@/services/tenants/interfaces";
 
 export interface TenantActionState {
   success: boolean;
@@ -13,6 +15,27 @@ const initialState: TenantActionState = {
   success: false,
   message: "",
 };
+
+export async function getTenantDetailAction(tenantId: string): Promise<
+  | { success: true; data: TenantModel }
+  | { success: false; message: string }
+> {
+  try {
+    const data = await getTenantById(tenantId);
+    if (!data) {
+      return { success: false, message: "Penyewa tidak ditemukan." };
+    }
+
+    return { success: true, data };
+  } catch (error) {
+    console.error("getTenantDetailAction error:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal memuat detail penyewa.",
+    };
+  }
+}
 
 async function getAuthenticatedUser() {
   const supabase = await createClient();

@@ -21,8 +21,10 @@ interface ExpenseActionResponse {
 const expenseIdSchema = z.string().uuid();
 
 const revalidateExpensePages = () => {
+  revalidatePath("/expenses");
   revalidatePath("/finance");
   revalidatePath("/dashboard");
+  revalidatePath("/reports");
 };
 
 const getExpenseNumber = (expenseDate: string) => {
@@ -133,6 +135,30 @@ export async function updateExpense(
     };
   }
 
+  const { data: existingExpense, error: existingExpenseError } = await supabase
+    .from("expenses")
+    .select("source_credit_ledger_id")
+    .eq("id", id)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (existingExpenseError) {
+    console.error("Validate expense update error:", existingExpenseError);
+    return { success: false, message: "Gagal memvalidasi pengeluaran." };
+  }
+  if (!existingExpense) {
+    return {
+      success: false,
+      message: "Pengeluaran tidak ditemukan atau Anda tidak memiliki akses",
+    };
+  }
+  if (existingExpense.source_credit_ledger_id) {
+    return {
+      success: false,
+      message: "Pengeluaran refund kredit tidak dapat diubah.",
+    };
+  }
+
   const { data, error } = await supabase
     .from("expenses")
     .update({
@@ -189,6 +215,30 @@ export async function deleteExpense(
     return {
       success: false,
       message: "Sesi pengguna tidak ditemukan. Silakan login kembali.",
+    };
+  }
+
+  const { data: existingExpense, error: existingExpenseError } = await supabase
+    .from("expenses")
+    .select("source_credit_ledger_id")
+    .eq("id", id)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (existingExpenseError) {
+    console.error("Validate expense deletion error:", existingExpenseError);
+    return { success: false, message: "Gagal memvalidasi pengeluaran." };
+  }
+  if (!existingExpense) {
+    return {
+      success: false,
+      message: "Pengeluaran tidak ditemukan atau Anda tidak memiliki akses",
+    };
+  }
+  if (existingExpense.source_credit_ledger_id) {
+    return {
+      success: false,
+      message: "Pengeluaran refund kredit tidak dapat dihapus.",
     };
   }
 

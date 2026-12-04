@@ -49,9 +49,11 @@ function mapBookingPayment(
 }
 
 function mapOperationalExpense(expense: ExpenseModel): FinanceExpenseModel {
+  const isCreditRefund = Boolean(expense.source_credit_ledger_id);
+
   return {
     id: expense.id,
-    source: "OPERATIONAL",
+    source: isCreditRefund ? "CREDIT_REFUND" : "OPERATIONAL",
     expense_number: expense.expense_number,
     expense_date: expense.expense_date,
     amount: Number(expense.amount),
@@ -59,7 +61,7 @@ function mapOperationalExpense(expense: ExpenseModel): FinanceExpenseModel {
     reference_number: expense.reference_number,
     notes: expense.notes,
     created_at: expense.created_at,
-    category: expense.category,
+    category: isCreditRefund ? "CREDIT_REFUND" : expense.category,
     description: expense.description,
   };
 }
@@ -116,7 +118,7 @@ export function getFinanceIncomes(
 }
 
 /**
- * Menggabungkan pengeluaran operasional dan refund booking.
+ * Menggabungkan pengeluaran tersimpan dan refund booking.
  */
 export function getFinanceExpenses(
   operationalExpenses: ExpenseModel[],

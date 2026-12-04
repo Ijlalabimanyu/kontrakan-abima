@@ -7,14 +7,16 @@ import {
 } from "@/services/contract/service";
 import ContractTable from "@/features/contracts/ContractTable";
 import ContractsLoading from "@/features/contracts/ContractLoading";
+import { getOwnerToday } from "@/lib/supabase/timezone";
 
 async function ContractsContent() {
   await connection();
 
-  const [contracts, rooms, tenants] = await Promise.all([
+  const [contracts, rooms, tenants, ownerToday] = await Promise.all([
     getContracts(),
     getContractRooms(),
     getContractTenants(),
+    getOwnerToday(),
   ]);
 
   return (
@@ -29,7 +31,12 @@ async function ContractsContent() {
         </p>
       </div>
 
-      <ContractTable contracts={contracts} rooms={rooms} tenants={tenants} />
+      <ContractTable
+        contracts={contracts}
+        rooms={rooms}
+        tenants={tenants}
+        ownerToday={ownerToday}
+      />
     </div>
   );
 }

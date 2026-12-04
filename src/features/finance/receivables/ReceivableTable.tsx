@@ -135,11 +135,19 @@ export default function ReceivableTable({ data }: ReceivableTableProps) {
       render: (value: number) => CurrencyFormatter.format(value),
     },
     {
-      title: "Sudah Dibayar",
+      title: "Kas Diterima",
       dataIndex: "paid_amount",
       key: "paid_amount",
       align: "right",
       width: 150,
+      render: (value: number) => CurrencyFormatter.format(value),
+    },
+    {
+      title: "Kredit Diterapkan",
+      dataIndex: "credit_applied_amount",
+      key: "credit_applied_amount",
+      align: "right",
+      width: 160,
       render: (value: number) => CurrencyFormatter.format(value),
     },
     {
@@ -197,7 +205,7 @@ export default function ReceivableTable({ data }: ReceivableTableProps) {
           columns={columns}
           dataSource={paginatedData}
           pagination={false}
-          scroll={{ x: 1700 }}
+          scroll={{ x: 1850 }}
           locale={{
             emptyText: "Tidak ada data piutang",
           }}

@@ -71,9 +71,16 @@ export default function ReceivableCard({ receivable }: ReceivableCardProps) {
           </div>
 
           <div className="flex justify-between gap-3">
-            <span className="text-[#68756D]">Sudah dibayar</span>
+            <span className="text-[#68756D]">Kas diterima</span>
             <span className="text-[#202C26]">
               {CurrencyFormatter.format(receivable.paid_amount)}
+            </span>
+          </div>
+
+          <div className="flex justify-between gap-3">
+            <span className="text-[#68756D]">Kredit diterapkan</span>
+            <span className="text-[#202C26]">
+              {CurrencyFormatter.format(receivable.credit_applied_amount)}
             </span>
           </div>
 

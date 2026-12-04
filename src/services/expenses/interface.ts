@@ -21,6 +21,7 @@ export interface ExpenseModel {
   payment_method: ExpensePaymentMethod;
   reference_number: string | null;
   notes: string | null;
+  source_credit_ledger_id: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -31,7 +31,8 @@ export default function ReportIncomeCard({ payment }: ReportIncomeCardProps) {
         <div>
           <h4 className="font-medium text-[#202C26]">{payment.tenant_name}</h4>
           <p className="mt-1 text-sm text-[#68756D]">
-            Invoice {payment.invoice_number ?? "-"} · Kamar{" "}
+            {payment.source === "INVOICE" ? "Invoice" : "Booking"}{" "}
+            {payment.invoice_number ?? payment.booking_number ?? "-"} · Kamar{" "}
             {payment.room_number}
           </p>
         </div>

@@ -1,7 +1,5 @@
 export type RoomStatus = "AVAILABLE" | "OCCUPIED" | "MAINTENANCE";
 
-export type ManualRoomStatus = Exclude<RoomStatus, "OCCUPIED">;
-
 export interface RoomModel {
   id: string;
   property_id: string;
@@ -19,7 +17,7 @@ export interface RoomFormValues {
   property_id: string;
   room_number: string;
   monthly_price: number;
-  status: ManualRoomStatus;
+  status: RoomStatus;
   description: string;
 }
 

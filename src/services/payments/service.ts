@@ -5,6 +5,8 @@ import type {
   PaymentModel,
 } from "./interface";
 import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
+import { getTenantCreditBalances } from "@/services/credits/service";
+import { getDateInTimezone, getOwnerTimezone } from "@/lib/supabase/timezone";
 
 interface InvoiceRelation {
   id: string;
@@ -47,13 +49,133 @@ interface InvoiceRelations {
   propertyMap: Map<string, PropertyRelation>;
 }
 
-function getJakartaDate() {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+export interface InvoiceSettlementBalance {
+  obligation: number;
+  cashPaid: number;
+  creditApplied: number;
+  remaining: number;
+}
+
+interface InvoiceAmountRow {
+  invoice_id: string;
+  amount: number | string;
+}
+
+interface CreditApplicationRow extends InvoiceAmountRow {
+  id: string;
+}
+
+interface CreditReversalRow {
+  reverses_entry_id: string;
+  amount: number | string;
+}
+
+export async function getInvoiceSettlementBalances(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  ownerId: string,
+  invoiceAmounts: Array<{ id: string; amount: number | string }>,
+): Promise<Map<string, InvoiceSettlementBalance>> {
+  const balances = new Map<string, InvoiceSettlementBalance>();
+  const invoiceIds = [...new Set(invoiceAmounts.map((invoice) => invoice.id))];
+
+  invoiceAmounts.forEach((invoice) => {
+    balances.set(invoice.id, {
+      obligation: Number(invoice.amount),
+      cashPaid: 0,
+      creditApplied: 0,
+      remaining: Number(invoice.amount),
+    });
+  });
+
+  if (!invoiceIds.length) return balances;
+
+  const [payments, adjustments, applications] = await Promise.all([
+    fetchAllRows<InvoiceAmountRow>((from, to) =>
+      supabase
+        .from("rental_invoice_payments")
+        .select("invoice_id, amount")
+        .eq("owner_id", ownerId)
+        .in("invoice_id", invoiceIds)
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllRows<InvoiceAmountRow>((from, to) =>
+      supabase
+        .from("rental_invoice_adjustments")
+        .select("invoice_id, amount")
+        .eq("owner_id", ownerId)
+        .in("invoice_id", invoiceIds)
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllRows<CreditApplicationRow>((from, to) =>
+      supabase
+        .from("tenant_credit_ledger")
+        .select("id, invoice_id, amount")
+        .eq("owner_id", ownerId)
+        .eq("entry_type", "APPLY")
+        .in("invoice_id", invoiceIds)
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+  ]);
+
+  const applicationIds = applications.map((entry) => entry.id);
+  const reversals = applicationIds.length
+    ? await fetchAllRows<CreditReversalRow>((from, to) =>
+        supabase
+          .from("tenant_credit_ledger")
+          .select("reverses_entry_id, amount")
+          .eq("owner_id", ownerId)
+          .eq("entry_type", "REVERSAL")
+          .in("reverses_entry_id", applicationIds)
+          .order("id", { ascending: true })
+          .range(from, to),
+      )
+    : [];
+
+  const reversalsByApplication = new Map<string, number>();
+  reversals.forEach((entry) => {
+    const current = reversalsByApplication.get(entry.reverses_entry_id) ?? 0;
+    reversalsByApplication.set(
+      entry.reverses_entry_id,
+      current + Number(entry.amount),
+    );
+  });
+
+  const applicationsByInvoice = new Map<string, number>();
+  applications.forEach((entry) => {
+    const current = applicationsByInvoice.get(entry.invoice_id) ?? 0;
+    const netAmount =
+      Number(entry.amount) - (reversalsByApplication.get(entry.id) ?? 0);
+    applicationsByInvoice.set(
+      entry.invoice_id,
+      current + Math.max(netAmount, 0),
+    );
+  });
+
+  payments.forEach((payment) => {
+    const balance = balances.get(payment.invoice_id);
+    if (balance) balance.cashPaid += Number(payment.amount);
+  });
+  adjustments.forEach((adjustment) => {
+    const balance = balances.get(adjustment.invoice_id);
+    if (balance) balance.obligation += Number(adjustment.amount);
+  });
+  applicationsByInvoice.forEach((amount, invoiceId) => {
+    const balance = balances.get(invoiceId);
+    if (balance) balance.creditApplied = amount;
+  });
+
+  balances.forEach((balance) => {
+    balance.obligation = Math.max(balance.obligation, 0);
+    balance.remaining = Math.max(
+      balance.obligation - balance.cashPaid - balance.creditApplied,
+      0,
+    );
+  });
+
+  return balances;
 }
 
 async function getInvoiceRelations(
@@ -382,30 +504,15 @@ export async function getPayableInvoices(): Promise<PaymentInvoiceOption[]> {
 
   const invoiceIds = invoices.map((invoice) => invoice.id);
 
-  const payments = invoiceIds.length
-    ? await fetchAllRows((from, to) =>
-        supabase
-          .from("rental_invoice_payments")
-          .select("invoice_id, amount")
-          .eq("owner_id", user.id)
-          .in("invoice_id", invoiceIds)
-          .order("id", { ascending: true })
-          .range(from, to),
-      )
-    : [];
-
-  const paidAmountMap = new Map<string, number>();
-
-  (payments ?? []).forEach((payment) => {
-    const currentAmount = paidAmountMap.get(payment.invoice_id) ?? 0;
-    paidAmountMap.set(
-      payment.invoice_id,
-      currentAmount + Number(payment.amount),
-    );
-  });
-
+  const balances = await getInvoiceSettlementBalances(
+    supabase,
+    user.id,
+    invoices.map((invoice) => ({ id: invoice.id, amount: invoice.amount })),
+  );
   const relations = await getInvoiceRelations(invoiceIds, user.id);
-  const today = getJakartaDate();
+  const tenantCreditBalances = await getTenantCreditBalances();
+  const timezone = await getOwnerTimezone(user.id);
+  const today = getDateInTimezone(new Date(), timezone);
 
   return invoices
     .map((invoice) => {
@@ -414,8 +521,11 @@ export async function getPayableInvoices(): Promise<PaymentInvoiceOption[]> {
       const tenant = contract
         ? relations.tenantMap.get(contract.tenant_id)
         : null;
-      const paidAmount = paidAmountMap.get(invoice.id) ?? 0;
-      const remainingAmount = Math.max(0, Number(invoice.amount) - paidAmount);
+      const balance = balances.get(invoice.id);
+      const tenantId = contract?.tenant_id;
+      const paidAmount = balance?.cashPaid ?? 0;
+      const creditApplied = balance?.creditApplied ?? 0;
+      const remainingAmount = balance?.remaining ?? 0;
 
       return {
         id: invoice.id,
@@ -424,8 +534,12 @@ export async function getPayableInvoices(): Promise<PaymentInvoiceOption[]> {
         room_number: room?.room_number ?? "-",
         billing_period: invoice.billing_period,
         due_date: invoice.due_date,
-        amount: Number(invoice.amount),
+        amount: balance?.obligation ?? Number(invoice.amount),
         paid_amount: paidAmount,
+        credit_applied_amount: creditApplied,
+        available_credit: tenantId
+          ? Math.max(tenantCreditBalances.get(tenantId) ?? 0, 0)
+          : 0,
         remaining_amount: remainingAmount,
         status: invoice.due_date < today ? "OVERDUE" : invoice.status,
       };

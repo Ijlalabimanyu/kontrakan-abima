@@ -23,6 +23,7 @@ export interface DashboardKpi {
   occupancy_rate: number;
   active_tenants: number;
   income_this_month: number;
+  credit_applied_this_month: number;
   expenses_this_month: number;
   net_profit_this_month: number;
   outstanding_receivables: number;
@@ -53,6 +54,7 @@ export interface DashboardReceivable {
   invoice_number: string;
   amount: number;
   paid_amount: number;
+  credit_applied_amount: number;
   remaining_amount: number;
   due_date: string;
   status: "UNPAID" | "PARTIAL" | "OVERDUE";

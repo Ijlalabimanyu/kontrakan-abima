@@ -49,6 +49,18 @@ export default function ReportSummary({ summary }: ReportSummaryProps) {
       icon: Receipt,
       iconClass: "bg-amber-50 text-amber-700",
     },
+    {
+      title: "Kredit Diterapkan",
+      value: CurrencyFormatter.format(summary.credit_applied),
+      icon: FileText,
+      iconClass: "bg-violet-50 text-violet-700",
+    },
+    {
+      title: "Penyesuaian Invoice",
+      value: CurrencyFormatter.format(summary.invoice_adjustments),
+      icon: Receipt,
+      iconClass: "bg-blue-50 text-blue-700",
+    },
   ];
 
   return (

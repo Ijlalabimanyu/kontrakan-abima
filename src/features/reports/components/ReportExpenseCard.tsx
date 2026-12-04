@@ -31,6 +31,11 @@ export default function ReportExpenseCard({ expense }: ReportExpenseCardProps) {
 
         <div>
           <h4 className="font-medium text-[#202C26]">{expense.description}</h4>
+          {expense.reference_number && (
+            <p className="mt-1 text-sm text-[#68756D]">
+              Referensi: {expense.reference_number}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-[#E6E3D9] pt-3">

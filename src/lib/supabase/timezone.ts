@@ -71,6 +71,11 @@ export function getDateInTimezone(date: Date, timezone: string): string {
   }
 }
 
+export async function getOwnerToday(ownerId?: string): Promise<string> {
+  const timezone = await getOwnerTimezone(ownerId);
+  return getDateInTimezone(new Date(), timezone);
+}
+
 export function getMonthKey(date: string): string {
   return date.slice(0, 7);
 }

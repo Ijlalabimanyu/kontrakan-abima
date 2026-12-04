@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Table as AntTable } from "antd";
 import type { TableProps } from "antd";
 import type { ReactNode } from "react";
@@ -27,8 +28,22 @@ export default function DataTable<T extends object>({
   pagination = false,
   size = "medium",
   className,
+  dataSource,
   ...props
 }: DataTableProps<T>) {
+  const previousDataSource = useRef(dataSource);
+  const [isDataUpdating, setIsDataUpdating] = useState(false);
+
+  useEffect(() => {
+    if (previousDataSource.current === dataSource) return;
+    previousDataSource.current = dataSource;
+
+    setIsDataUpdating(true);
+    const timeoutId = window.setTimeout(() => setIsDataUpdating(false), 180);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [dataSource]);
+
   const resolvedLocale: TableProps<T>["locale"] = {
     ...locale,
     emptyText: locale?.emptyText ?? (
@@ -48,7 +63,14 @@ export default function DataTable<T extends object>({
       locale={resolvedLocale}
       pagination={pagination}
       size={size}
-      className={["ka-data-table", className].filter(Boolean).join(" ")}
+      dataSource={dataSource}
+      className={[
+        "ka-data-table",
+        isDataUpdating && "ka-data-table-updating",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
     />
   );
 }

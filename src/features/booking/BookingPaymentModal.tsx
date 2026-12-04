@@ -25,6 +25,7 @@ interface PaymentFormValues {
 interface BookingPaymentModalProps {
   open: boolean;
   booking: BookingListModel | null;
+  ownerToday: string;
   onClose: () => void;
   onSuccess: () => void;
   onSubmit: (
@@ -35,6 +36,7 @@ interface BookingPaymentModalProps {
 export default function BookingPaymentModal({
   open,
   booking,
+  ownerToday,
   onClose,
   onSuccess,
   onSubmit,
@@ -158,7 +160,7 @@ export default function BookingPaymentModal({
             form={form}
             layout="vertical"
             initialValues={{
-              payment_date: dayjs(),
+              payment_date: dayjs(ownerToday),
               payment_method: "TRANSFER",
             }}
             onFinish={handleSubmit}

@@ -2,7 +2,14 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { message, Popconfirm, Space } from "antd";
+import {
+  DatePicker as AntDatePicker,
+  Input,
+  message,
+  Modal,
+  Popconfirm,
+  Space,
+} from "antd";
 import { Plus, Eye, Pencil, CheckCircle2, XCircle } from "lucide-react";
 import { Button, Card, EmptyState, Tooltip } from "@/components/ui";
 import type { ColumnsType } from "antd/es/table";
@@ -28,6 +35,7 @@ interface ContractTableProps {
   contracts: ContractModel[];
   rooms: ContractRoomOption[];
   tenants: ContractTenantOption[];
+  ownerToday: string;
 }
 
 const initialFilters: ContractFilterValues = {
@@ -39,6 +47,7 @@ export default function ContractTable({
   contracts,
   rooms,
   tenants,
+  ownerToday,
 }: ContractTableProps) {
   const router = useRouter();
   const [messageApi, contextHolder] = message.useMessage();
@@ -49,6 +58,14 @@ export default function ContractTable({
     useState<ContractModel | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [terminationContractId, setTerminationContractId] = useState<
+    string | null
+  >(null);
+  const [terminationOpen, setTerminationOpen] = useState(false);
+  const [terminationDate, setTerminationDate] = useState<dayjs.Dayjs | null>(
+    null,
+  );
+  const [terminationReason, setTerminationReason] = useState("");
   const [requestedPage, setRequestedPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -115,12 +132,17 @@ export default function ContractTable({
     contractId: string,
     action: "COMPLETE" | "CANCEL",
   ) => {
+    if (action === "COMPLETE") {
+      setTerminationContractId(contractId);
+      setTerminationDate(null);
+      setTerminationReason("");
+      setTerminationOpen(true);
+      return;
+    }
+
     startTransition(async () => {
       try {
-        const result =
-          action === "COMPLETE"
-            ? await completeContract(contractId)
-            : await cancelContract(contractId);
+        const result = await cancelContract(contractId);
 
         if (!result.success) {
           messageApi.error(result.message);
@@ -130,6 +152,39 @@ export default function ContractTable({
         router.refresh();
       } catch {
         messageApi.error("Gagal memperbarui kontrak");
+      }
+    });
+  };
+
+  const handleSaveTermination = () => {
+    if (!terminationContractId || !terminationDate) {
+      messageApi.error("Tanggal terminasi wajib dipilih.");
+      return;
+    }
+
+    const effectiveDate = terminationDate.format("YYYY-MM-DD");
+    const contractId = terminationContractId;
+    const reason = terminationReason.trim();
+
+    startTransition(async () => {
+      try {
+        const result = await completeContract(
+          contractId,
+          effectiveDate,
+          reason,
+        );
+
+        if (!result.success) {
+          messageApi.error(result.message);
+          return;
+        }
+
+        messageApi.success(result.message);
+        setTerminationOpen(false);
+        setTerminationContractId(null);
+        router.refresh();
+      } catch {
+        messageApi.error("Gagal menyimpan terminasi kontrak.");
       }
     });
   };
@@ -167,6 +222,13 @@ export default function ContractTable({
       render: (value: string) => dayjs(value).format("DD/MM/YYYY"),
     },
     {
+      title: "Akhir Sewa",
+      dataIndex: "end_date",
+      key: "end_date",
+      render: (value: string | null) =>
+        value ? dayjs(value).format("DD/MM/YYYY") : "Tidak ditentukan",
+    },
+    {
       title: "Harga / Bulan",
       dataIndex: "monthly_price",
       key: "monthly_price",
@@ -184,7 +246,7 @@ export default function ContractTable({
       title: "Aksi",
       key: "action",
       fixed: "right",
-      width: 240,
+      width: 180,
       render: (_, record) => (
         <Space>
           <Tooltip title="Detail">
@@ -355,6 +417,7 @@ export default function ContractTable({
         contract={selectedContract}
         rooms={rooms}
         tenants={tenants}
+        ownerToday={ownerToday}
         onClose={() => {
           setFormOpen(false);
           setSelectedContract(null);
@@ -364,6 +427,7 @@ export default function ContractTable({
 
       {/* Detail */}
       <ContractDetailModal
+        key={detailOpen ? (selectedContract?.id ?? "opening-detail") : "closed"}
         open={detailOpen}
         contract={selectedContract}
         onClose={() => {
@@ -371,6 +435,43 @@ export default function ContractTable({
           setSelectedContract(null);
         }}
       />
+
+      <Modal
+        title="Akhiri kontrak"
+        open={terminationOpen}
+        onCancel={() => {
+          setTerminationOpen(false);
+          setTerminationContractId(null);
+        }}
+        onOk={handleSaveTermination}
+        okText="Akhiri kontrak"
+        cancelText="Kembali"
+        confirmLoading={isPending}
+      >
+        <div className="space-y-4 py-2">
+          <div>
+            <p className="mb-2 text-sm font-medium">
+              Tanggal aktual pindah keluar
+            </p>
+            <AntDatePicker
+              className="w-full"
+              value={terminationDate}
+              onChange={setTerminationDate}
+              format="DD/MM/YYYY"
+              placeholder="Pilih tanggal"
+            />
+          </div>
+          <div>
+            <p className="mb-2 text-sm font-medium">Alasan (opsional)</p>
+            <Input.TextArea
+              value={terminationReason}
+              onChange={(event) => setTerminationReason(event.target.value)}
+              maxLength={500}
+              rows={3}
+            />
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }

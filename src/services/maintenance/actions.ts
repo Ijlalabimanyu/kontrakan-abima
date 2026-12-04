@@ -36,6 +36,7 @@ async function getAuthenticatedContext() {
 function refreshMaintenancePages() {
   revalidatePath("/maintenance");
   revalidatePath("/finance");
+  revalidatePath("/reports");
   revalidatePath("/dashboard");
 }
 

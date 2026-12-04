@@ -2,7 +2,10 @@ import { Badge } from "@/components/ui";
 
 import type { ExpenseCategory } from "@/services/expenses/interface";
 
-type FinanceExpenseCategory = ExpenseCategory | "BOOKING_REFUND";
+type FinanceExpenseCategory =
+  | ExpenseCategory
+  | "BOOKING_REFUND"
+  | "CREDIT_REFUND";
 
 interface ExpenseCategoryBadgeProps {
   category: FinanceExpenseCategory;
@@ -49,6 +52,10 @@ const categoryConfig: Record<
   },
   BOOKING_REFUND: {
     label: "Refund Booking",
+    tone: "warning",
+  },
+  CREDIT_REFUND: {
+    label: "Refund Kredit Tunai",
     tone: "warning",
   },
 };

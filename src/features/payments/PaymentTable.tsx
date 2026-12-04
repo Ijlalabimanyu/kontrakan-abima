@@ -25,6 +25,7 @@ import { EyeOutlined } from "@ant-design/icons";
 interface PaymentTableProps {
   payments: PaymentModel[];
   payableInvoices: PaymentInvoiceOption[];
+  ownerToday: string;
 }
 
 const initialFilters: PaymentFilterValues = {
@@ -36,6 +37,7 @@ const initialFilters: PaymentFilterValues = {
 export default function PaymentTable({
   payments,
   payableInvoices,
+  ownerToday,
 }: PaymentTableProps) {
   const [filters, setFilters] = useState<PaymentFilterValues>(initialFilters);
 
@@ -252,10 +254,12 @@ export default function PaymentTable({
       <PaymentForm
         open={formOpen}
         invoices={payableInvoices}
+        ownerToday={ownerToday}
         onClose={() => setFormOpen(false)}
       />
 
       <PaymentDetailModal
+        key={selectedPayment?.id ?? "no-payment"}
         open={!!selectedPayment}
         payment={selectedPayment}
         onClose={() => setSelectedPayment(null)}

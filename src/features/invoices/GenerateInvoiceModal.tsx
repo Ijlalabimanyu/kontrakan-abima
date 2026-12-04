@@ -12,6 +12,7 @@ import type { GenerateInvoiceValues } from "@/services/invoices/interface";
 
 interface GenerateInvoiceModalProps {
   open: boolean;
+  ownerToday: string;
   onClose: () => void;
 }
 
@@ -26,6 +27,7 @@ interface GenerateInvoiceResult {
 
 export default function GenerateInvoiceModal({
   open,
+  ownerToday,
   onClose,
 }: GenerateInvoiceModalProps) {
   const [form] = Form.useForm<GenerateInvoiceFormValues>();
@@ -116,7 +118,7 @@ export default function GenerateInvoiceModal({
               form={form}
               layout="vertical"
               onFinish={handleSubmit}
-              initialValues={{ billing_period: dayjs() }}
+              initialValues={{ billing_period: dayjs(ownerToday) }}
               requiredMark="optional"
               disabled={loading}
             >

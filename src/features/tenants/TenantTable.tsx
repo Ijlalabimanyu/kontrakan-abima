@@ -384,6 +384,7 @@ export default function TenantTable({ tenants }: TenantTableProps) {
 
       {/* Detail */}
       <TenantDetailModal
+        key={detailOpen ? detailTenant?.id ?? "opening-detail" : "closed"}
         open={detailOpen}
         tenant={detailTenant}
         onClose={handleCloseDetail}

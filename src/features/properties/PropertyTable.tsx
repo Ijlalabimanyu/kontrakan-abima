@@ -218,6 +218,7 @@ export default function PropertyTable({ properties }: PropertyTableProps) {
       key: "action",
       width: 120,
       align: "center",
+      fixed: "right",
       render: (_, record) => (
         <div className="flex items-center justify-center gap-1">
           <Tooltip title="Edit">

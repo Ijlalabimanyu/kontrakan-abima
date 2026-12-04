@@ -43,6 +43,14 @@ const categoryConfig: Record<
     label: "Lainnya",
     tone: "brand",
   },
+  BOOKING_REFUND: {
+    label: "Refund Booking",
+    tone: "warning",
+  },
+  CREDIT_REFUND: {
+    label: "Refund Kredit Tunai",
+    tone: "warning",
+  },
 };
 
 export default function ReportExpenseCategoryBadge({

@@ -1,19 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
+import { getDateInTimezone, getOwnerTimezone } from "@/lib/supabase/timezone";
 
 import {
   InvoiceDisplayStatus,
   InvoiceFilterValues,
   InvoiceModel,
 } from "./interface";
-
-function getJakartaDate() {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
 
 function getInvoiceDisplayStatus(
   status: InvoiceModel["status"],
@@ -40,6 +32,7 @@ export async function getInvoices(
   if (authError || !user) {
     throw new Error("Unauthorized");
   }
+  const timezone = await getOwnerTimezone(user.id);
 
   const { data: invoices, error } = await supabase
     .from("rental_invoices")
@@ -132,7 +125,7 @@ export async function getInvoices(
     (properties ?? []).map((property) => [property.id, property]),
   );
 
-  const today = getJakartaDate();
+  const today = getDateInTimezone(new Date(), timezone);
   const result: InvoiceModel[] = invoices.map((invoice) => {
     const contract = contractMap.get(invoice.contract_id);
     const room = contract ? roomMap.get(contract.room_id) : null;

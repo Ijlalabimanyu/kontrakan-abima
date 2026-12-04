@@ -30,6 +30,7 @@ interface CancelFormValues {
 interface BookingCancelModalProps {
   open: boolean;
   booking: BookingListModel | null;
+  ownerToday: string;
   onClose: () => void;
   onSuccess: () => void;
   onSubmit: (
@@ -40,6 +41,7 @@ interface BookingCancelModalProps {
 export default function BookingCancelModal({
   open,
   booking,
+  ownerToday,
   onClose,
   onSuccess,
   onSubmit,
@@ -60,10 +62,10 @@ export default function BookingCancelModal({
     form.setFieldsValue({
       outcome: hasPayment ? "FORFEITED" : "NOT_APPLICABLE",
       refund_amount: 0,
-      refund_date: dayjs(),
+      refund_date: dayjs(ownerToday),
       payment_method: "TRANSFER",
     });
-  }, [open, booking, hasPayment, form]);
+  }, [open, booking, hasPayment, ownerToday, form]);
 
   if (!booking) return null;
 
@@ -121,7 +123,9 @@ export default function BookingCancelModal({
         ? values.refund_date.format("YYYY-MM-DD")
         : "",
     );
-    formData.append("payment_method", values.payment_method);
+    if (isRefund) {
+      formData.append("payment_method", values.payment_method);
+    }
     formData.append("reference_number", values.reference_number?.trim() ?? "");
     formData.append("notes", values.notes?.trim() ?? "");
 

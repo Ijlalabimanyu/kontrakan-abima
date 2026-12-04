@@ -31,6 +31,7 @@ interface BookingFormProps {
   open: boolean;
   booking: BookingListModel | null;
   rooms: BookingRoomOption[];
+  ownerToday: string;
   onClose: () => void;
   onSuccess: () => void;
   onSubmit: (
@@ -41,6 +42,7 @@ interface BookingFormProps {
 interface BookingFormContentProps {
   booking: BookingListModel | null;
   rooms: BookingRoomOption[];
+  ownerToday: string;
   onClose: () => void;
   onSuccess: () => void;
   onSubmit: BookingFormProps["onSubmit"];
@@ -49,6 +51,7 @@ interface BookingFormContentProps {
 const BookingFormContent = ({
   booking,
   rooms,
+  ownerToday,
   onClose,
   onSuccess,
   onSubmit,
@@ -76,7 +79,9 @@ const BookingFormContent = ({
     tenant_name: booking?.prospective_tenant_name ?? "",
     tenant_phone: booking?.prospective_tenant_phone ?? "",
     tenant_email: booking?.prospective_tenant_email ?? "",
-    move_in_date: booking ? dayjs(booking.planned_move_in_date) : dayjs(),
+    move_in_date: booking
+      ? dayjs(booking.planned_move_in_date)
+      : dayjs(ownerToday),
     booking_amount: booking?.booking_amount,
     expires_at: booking?.expires_at
       ? dayjs(booking.expires_at)
@@ -116,6 +121,7 @@ const BookingFormContent = ({
               : "Booking berhasil dibuat."),
         );
 
+        form.resetFields();
         onSuccess();
       } catch (error) {
         messageApi.error(
@@ -266,7 +272,7 @@ const BookingFormContent = ({
             className="w-full!"
             format="DD/MM/YYYY"
             placeholder="Pilih tanggal masuk"
-            disabledDate={(date) => date.isBefore(dayjs(), "day")}
+            disabledDate={(date) => date.isBefore(dayjs(ownerToday), "day")}
           />
         </Form.Item>
 
@@ -351,7 +357,7 @@ const BookingFormContent = ({
             className="w-full!"
             format="DD/MM/YYYY HH:mm"
             placeholder="Pilih batas waktu pembayaran"
-            disabledDate={(date) => date.isBefore(dayjs(), "day")}
+            disabledDate={(date) => date.isBefore(dayjs(ownerToday), "day")}
           />
         </Form.Item>
 
@@ -401,6 +407,7 @@ export default function BookingForm({
   open,
   booking,
   rooms,
+  ownerToday,
   onClose,
   onSuccess,
   onSubmit,
@@ -424,6 +431,7 @@ export default function BookingForm({
         </div>
       }
       footer={null}
+      destroyOnHidden
       onCancel={onClose}
     >
       {open && canEdit && (
@@ -431,6 +439,7 @@ export default function BookingForm({
           key={booking?.id ?? "new-booking"}
           booking={booking}
           rooms={rooms}
+          ownerToday={ownerToday}
           onClose={onClose}
           onSuccess={onSuccess}
           onSubmit={onSubmit}

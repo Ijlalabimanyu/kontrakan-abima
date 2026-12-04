@@ -19,6 +19,7 @@ import { completeMaintenance } from "@/services/maintenance/actions";
 interface CompleteMaintenanceModalProps {
   open: boolean;
   maintenance: MaintenanceModel | null;
+  ownerToday: string;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -34,12 +35,14 @@ interface CompleteMaintenanceInput {
 
 interface CompleteMaintenanceContentProps {
   maintenance: MaintenanceModel;
+  ownerToday: string;
   onClose: () => void;
   onSuccess: () => void;
 }
 
 const CompleteMaintenanceContent = ({
   maintenance,
+  ownerToday,
   onClose,
   onSuccess,
 }: CompleteMaintenanceContentProps) => {
@@ -99,7 +102,7 @@ const CompleteMaintenanceContent = ({
           completion_notes: "",
           cost_amount: 0,
           cost_description: "",
-          expense_date: dayjs(),
+          expense_date: dayjs(ownerToday),
           payment_method: "CASH",
           reference_number: "",
         }}
@@ -258,6 +261,7 @@ const CompleteMaintenanceContent = ({
 export default function CompleteMaintenanceModal({
   open,
   maintenance,
+  ownerToday,
   onClose,
   onSuccess,
 }: CompleteMaintenanceModalProps) {
@@ -293,6 +297,7 @@ export default function CompleteMaintenanceModal({
         <CompleteMaintenanceContent
           key={maintenance.id}
           maintenance={maintenance}
+          ownerToday={ownerToday}
           onClose={onClose}
           onSuccess={onSuccess}
         />

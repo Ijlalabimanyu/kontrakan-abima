@@ -33,6 +33,8 @@ export interface PaymentInvoiceOption {
   due_date: string;
   amount: number;
   paid_amount: number;
+  credit_applied_amount: number;
+  available_credit: number;
   remaining_amount: number;
   status: string;
 }

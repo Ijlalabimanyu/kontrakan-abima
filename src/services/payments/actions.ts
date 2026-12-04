@@ -19,7 +19,7 @@ interface PaymentRpcResult {
   success: true;
   payment_id: string;
   payment_number: string;
-  invoice_status: "PARTIAL" | "PAID";
+  invoice_status: "PARTIAL" | "PAID" | "CANCELLED";
   paid_amount: number;
   remaining_amount: number;
 }
@@ -28,6 +28,7 @@ interface PaymentActionResult {
   success: boolean;
   message: string;
   data?: Omit<PaymentRpcResult, "success">;
+  proofRetained?: boolean;
 }
 
 interface PayableInvoiceOptionData {
@@ -60,6 +61,12 @@ interface PaymentHistoryActionResult {
   data: PaymentHistoryItem[];
 }
 
+interface CreditActionResult {
+  success: boolean;
+  message: string;
+  data?: { entry_id: string; amount: number; remaining_credit?: number };
+}
+
 interface UploadPaymentProofResult {
   success: boolean;
   message: string;
@@ -80,7 +87,9 @@ function isPaymentRpcResult(value: unknown): value is PaymentRpcResult {
     value.success === true &&
     typeof value.payment_id === "string" &&
     typeof value.payment_number === "string" &&
-    (value.invoice_status === "PARTIAL" || value.invoice_status === "PAID") &&
+    (value.invoice_status === "PARTIAL" ||
+      value.invoice_status === "PAID" ||
+      value.invoice_status === "CANCELLED") &&
     typeof value.paid_amount === "number" &&
     Number.isFinite(value.paid_amount) &&
     typeof value.remaining_amount === "number" &&
@@ -111,6 +120,10 @@ function mapPaymentError(error: string): string {
     return "Metode pembayaran tidak valid.";
   }
 
+  if (message.includes("idempotency key was already used")) {
+    return "Kunci transaksi sudah digunakan untuk data pembayaran yang berbeda. Periksa riwayat pembayaran sebelum mencoba lagi.";
+  }
+
   if (message.includes("unauthorized")) {
     return "Sesi login tidak valid. Silakan login kembali.";
   }
@@ -120,15 +133,18 @@ function mapPaymentError(error: string): string {
 
 export async function createPayment(
   values: unknown,
+  idempotencyKey: string,
   proofPath: string | null = null,
 ): Promise<PaymentActionResult> {
   const validation = paymentSchema.safeParse(values);
+  const keyValidation = z.string().uuid().safeParse(idempotencyKey);
 
-  if (!validation.success) {
+  if (!validation.success || !keyValidation.success) {
     return {
       success: false,
-      message:
-        validation.error.issues[0]?.message ?? "Data pembayaran tidak valid.",
+      message: validation.success
+        ? "Kunci idempotensi pembayaran tidak valid."
+        : validation.error.issues[0]?.message ?? "Data pembayaran tidak valid.",
     };
   }
 
@@ -165,6 +181,7 @@ export async function createPayment(
     p_amount: amount,
     p_payment_date: payment_date,
     p_payment_method: payment_method,
+    p_idempotency_key: keyValidation.data,
     p_reference_number: reference_number || null,
     p_proof_path: proofPath,
     p_notes: notes || null,
@@ -173,19 +190,23 @@ export async function createPayment(
   if (error) {
     console.error("Create payment RPC error:", error);
 
-    if (proofPath) {
+    let proofRetained = Boolean(proofPath);
+    if (proofPath && /^[0-9A-Z]{5}$/.test(error.code ?? "")) {
       const { error: removeError } = await supabase.storage
         .from(PAYMENT_PROOF_BUCKET)
         .remove([proofPath]);
 
       if (removeError) {
         console.error("Remove orphaned payment proof error:", removeError);
+      } else {
+        proofRetained = false;
       }
     }
 
     return {
       success: false,
       message: mapPaymentError(error.message),
+      proofRetained,
     };
   }
 
@@ -200,6 +221,8 @@ export async function createPayment(
 
   revalidatePath("/payments");
   revalidatePath("/invoices");
+  revalidatePath("/finance");
+  revalidatePath("/reports");
   revalidatePath("/dashboard");
 
   return {
@@ -215,9 +238,185 @@ export async function createPayment(
   };
 }
 
+export async function applyTenantCredit(
+  invoiceId: string,
+  amount: number,
+  idempotencyKey: string,
+  notes = "",
+): Promise<CreditActionResult> {
+  const validation = z
+    .object({
+      invoice_id: z.string().uuid(),
+      amount: z.number().positive(),
+      idempotency_key: z.string().uuid(),
+      notes: z.string().max(500),
+    })
+    .safeParse({
+      invoice_id: invoiceId,
+      amount,
+      idempotency_key: idempotencyKey,
+      notes,
+    });
+
+  if (!validation.success) {
+    return {
+      success: false,
+      message: validation.error.issues[0]?.message ?? "Data kredit tidak valid",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) {
+    return { success: false, message: "Unauthorized" };
+  }
+
+  const { data, error } = await supabase.rpc("apply_tenant_credit", {
+    p_invoice_id: validation.data.invoice_id,
+    p_amount: validation.data.amount,
+    p_idempotency_key: validation.data.idempotency_key,
+    p_notes: validation.data.notes || null,
+  });
+  if (error) {
+    return { success: false, message: error.message };
+  }
+  if (!isRecord(data) || typeof data.entry_id !== "string") {
+    return { success: false, message: "Respons penerapan kredit tidak valid" };
+  }
+
+  revalidatePath("/payments");
+  revalidatePath("/invoices");
+  revalidatePath("/finance");
+  revalidatePath("/dashboard");
+  revalidatePath("/reports");
+
+  return {
+    success: true,
+    message: "Kredit penyewa berhasil diterapkan tanpa transaksi kas.",
+    data: {
+      entry_id: data.entry_id,
+      amount: validation.data.amount,
+      remaining_credit:
+        typeof data.remaining_credit === "number"
+          ? data.remaining_credit
+          : undefined,
+    },
+  };
+}
+
+export async function refundTenantCredit(
+  input: unknown,
+): Promise<CreditActionResult> {
+  const validation = z
+    .object({
+      tenant_id: z.string().uuid(),
+      amount: z.number().positive(),
+      refund_type: z.enum(["CASH_REFUND", "CREDIT_ADJUSTMENT"]),
+      idempotency_key: z.string().uuid(),
+      refund_date: z.string().nullable().optional(),
+      payment_method: z.enum(["CASH", "TRANSFER", "QRIS"]).nullable().optional(),
+      reference_number: z.string().trim().max(100).nullable().optional(),
+      notes: z.string().max(500),
+    })
+    .superRefine((values, context) => {
+      if (values.refund_type === "CASH_REFUND") {
+        const parsedDate = values.refund_date
+          ? new Date(`${values.refund_date}T00:00:00.000Z`)
+          : null;
+        if (
+          !values.refund_date ||
+          !parsedDate ||
+          Number.isNaN(parsedDate.getTime()) ||
+          parsedDate.toISOString().slice(0, 10) !== values.refund_date
+        ) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["refund_date"],
+            message: "Tanggal refund kas wajib dipilih.",
+          });
+        }
+        if (!values.payment_method) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["payment_method"],
+            message: "Metode refund kas wajib dipilih.",
+          });
+        }
+      } else if (
+        values.refund_date ||
+        values.payment_method ||
+        values.reference_number
+      ) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Penyesuaian kredit tidak boleh memuat metadata refund kas.",
+        });
+      }
+    })
+    .safeParse(input);
+
+  if (!validation.success) {
+    return {
+      success: false,
+      message: validation.error.issues[0]?.message ?? "Data refund tidak valid",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) {
+    return { success: false, message: "Unauthorized" };
+  }
+
+  const { data, error } = await supabase.rpc("process_tenant_credit_refund", {
+    p_tenant_id: validation.data.tenant_id,
+    p_amount: validation.data.amount,
+    p_refund_type: validation.data.refund_type,
+    p_idempotency_key: validation.data.idempotency_key,
+    p_refund_date: validation.data.refund_date ?? null,
+    p_payment_method: validation.data.payment_method ?? null,
+    p_reference_number: validation.data.reference_number || null,
+    p_notes: validation.data.notes || null,
+  });
+  if (error) {
+    return { success: false, message: error.message };
+  }
+  if (!isRecord(data) || typeof data.entry_id !== "string") {
+    return { success: false, message: "Respons refund kredit tidak valid" };
+  }
+
+  revalidatePath("/finance");
+  revalidatePath("/expenses");
+  revalidatePath("/dashboard");
+  revalidatePath("/reports");
+
+  return {
+    success: true,
+    message:
+      validation.data.refund_type === "CASH_REFUND"
+        ? "Refund kas berhasil dicatat sebagai arus keluar dan pengurangan saldo kredit."
+        : "Penyesuaian kredit berhasil dicatat tanpa transaksi kas.",
+    data: {
+      entry_id: data.entry_id,
+      amount: validation.data.amount,
+      remaining_credit:
+        typeof data.remaining_credit === "number"
+          ? data.remaining_credit
+          : undefined,
+    },
+  };
+}
+
 export async function uploadPaymentProof(
   invoiceId: string,
   file: File,
+  idempotencyKey: string,
 ): Promise<UploadPaymentProofResult> {
   const supabase = await createClient();
   const {
@@ -236,6 +435,12 @@ export async function uploadPaymentProof(
     return {
       success: false,
       message: "Invoice tidak valid.",
+    };
+  }
+  if (!z.string().uuid().safeParse(idempotencyKey).success) {
+    return {
+      success: false,
+      message: "Kunci idempotensi pembayaran tidak valid.",
     };
   }
 
@@ -284,7 +489,7 @@ export async function uploadPaymentProof(
     };
   }
 
-  const path = `${user.id}/${invoiceId}/${randomUUID()}.${extension}`;
+  const path = `${user.id}/${invoiceId}/${idempotencyKey}-${randomUUID()}.${extension}`;
   const { error: uploadError } = await supabase.storage
     .from(PAYMENT_PROOF_BUCKET)
     .upload(path, file, {

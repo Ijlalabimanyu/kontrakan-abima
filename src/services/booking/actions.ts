@@ -10,7 +10,8 @@ import {
   createBookingSchema,
   updateBookingSchema,
 } from "./schema";
-import type { BookingRpcResult } from "./interface";
+import { getBookingDetail } from "./service";
+import type { BookingModel, BookingRpcResult } from "./interface";
 
 export interface BookingActionState {
   success: boolean;
@@ -22,6 +23,29 @@ const initialState: BookingActionState = {
   success: false,
   message: "",
 };
+
+export async function getBookingDetailAction(bookingId: string): Promise<
+  | { success: true; data: BookingModel }
+  | { success: false; message: string }
+> {
+  try {
+    const data = await getBookingDetail(bookingId);
+    if (!data) {
+      return { success: false, message: "Booking tidak ditemukan." };
+    }
+
+    return { success: true, data };
+  } catch (error) {
+    console.error("getBookingDetailAction error:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Gagal memuat detail booking.",
+    };
+  }
+}
 
 type RpcResponse = {
   data: BookingRpcResult | null;
@@ -179,6 +203,7 @@ function revalidateBookingPages() {
   revalidatePath("/tenants");
   revalidatePath("/invoices");
   revalidatePath("/finance");
+  revalidatePath("/reports");
   revalidatePath("/dashboard");
 }
 
@@ -512,13 +537,19 @@ export async function cancelBooking(
       };
     }
 
+    const outcome = getFormString(formData, "outcome");
+    const requiresRefundMethod =
+      outcome === "REFUNDED" || outcome === "PARTIALLY_REFUNDED";
+
     const parsed = cancelBookingSchema.safeParse({
       booking_id: getFormString(formData, "booking_id"),
-      outcome: getFormString(formData, "outcome"),
+      outcome,
       reason: getFormString(formData, "reason"),
       refund_amount: getFormString(formData, "refund_amount") || 0,
       refund_date: getFormString(formData, "refund_date"),
-      payment_method: getFormString(formData, "payment_method") || "TRANSFER",
+      payment_method: requiresRefundMethod
+        ? getFormString(formData, "payment_method")
+        : "TRANSFER",
       reference_number: getFormString(formData, "reference_number"),
       notes: getFormString(formData, "notes"),
     });

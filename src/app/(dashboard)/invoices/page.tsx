@@ -3,11 +3,15 @@ import { connection } from "next/server";
 import InvoiceTable from "@/features/invoices/InvoiceTable";
 import { getInvoices } from "@/services/invoices/service";
 import InvoicesLoading from "@/features/invoices/InvoiceLoading";
+import { getOwnerToday } from "@/lib/supabase/timezone";
 
 async function InvoicesContent() {
   await connection();
 
-  const invoices = await getInvoices();
+  const [invoices, ownerToday] = await Promise.all([
+    getInvoices(),
+    getOwnerToday(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -22,7 +26,7 @@ async function InvoicesContent() {
         </p>
       </div>
 
-      <InvoiceTable invoices={invoices} />
+      <InvoiceTable invoices={invoices} ownerToday={ownerToday} />
     </div>
   );
 }

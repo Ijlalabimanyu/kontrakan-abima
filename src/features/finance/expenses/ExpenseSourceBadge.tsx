@@ -22,6 +22,10 @@ const sourceConfig: Record<
     label: "Refund",
     tone: "warning",
   },
+  CREDIT_REFUND: {
+    label: "Refund kredit",
+    tone: "warning",
+  },
 };
 
 export default function ExpenseSourceBadge({

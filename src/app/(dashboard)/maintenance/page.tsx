@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import MaintenanceTable from "@/features/maintenance/MaintenanceTable";
 import MaintenanceLoading from "@/features/maintenance/MaintenanceLoading";
+import { getOwnerToday } from "@/lib/supabase/timezone";
 import {
   getMaintenancePropertyOptions,
   getMaintenanceRoomOptions,
@@ -11,10 +12,11 @@ import {
 async function MaintenanceContent() {
   await connection();
 
-  const [maintenances, properties, rooms] = await Promise.all([
+  const [maintenances, properties, rooms, ownerToday] = await Promise.all([
     getMaintenances(),
     getMaintenancePropertyOptions(),
     getMaintenanceRoomOptions(),
+    getOwnerToday(),
   ]);
 
   return (
@@ -31,6 +33,7 @@ async function MaintenanceContent() {
         data={maintenances}
         properties={properties}
         rooms={rooms}
+        ownerToday={ownerToday}
       />
     </div>
   );

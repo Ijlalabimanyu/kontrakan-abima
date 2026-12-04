@@ -12,6 +12,7 @@ import ExpenseReportTable from "./ExpenseReportTable";
 import FinancialTrendChart from "./FinancialTrendChart";
 import ReportBreakdown from "./ReportBreakdown";
 import ReportSummary from "./ReportSummary";
+import CreditSettlementReport from "./CreditSettlementReport";
 
 import type {
   FinancialReportData,
@@ -23,7 +24,7 @@ interface ReportsPageProps {
   initialData: FinancialReportData;
 }
 
-type ReportTab = "summary" | "income" | "expenses";
+type ReportTab = "summary" | "income" | "expenses" | "credits";
 
 const getInitialDate = (filter: ReportFilterValues) =>
   filter.period_type === "MONTHLY"
@@ -107,6 +108,10 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
         ["Total Pemasukan", report.summary.total_income],
         ["Total Pengeluaran", report.summary.total_expenses],
         ["Keuntungan Bersih", report.summary.net_profit],
+        ["Kredit Diterbitkan (Non-tunai)", report.summary.credit_issued],
+        ["Kredit Diterapkan (Non-tunai)", report.summary.credit_applied],
+        ["Pengembalian Kredit", report.summary.credit_refunded],
+        ["Penyesuaian Invoice", report.summary.invoice_adjustments],
         ["Jumlah Transaksi Pemasukan", report.summary.total_transactions],
         [
           "Jumlah Transaksi Pengeluaran",
@@ -128,7 +133,8 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
         [
           "No. Pembayaran",
           "Tanggal",
-          "No. Invoice",
+          "Jenis",
+          "No. Invoice / Booking",
           "Penyewa",
           "Kamar",
           "Metode",
@@ -137,7 +143,8 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
         ...report.payments.map((item) => [
           item.payment_number,
           item.payment_date,
-          item.invoice_number,
+          item.source,
+          item.invoice_number ?? item.booking_number ?? "",
           item.tenant_name,
           item.room_number,
           item.payment_method,
@@ -152,6 +159,7 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
           "Kategori",
           "Deskripsi",
           "Metode",
+          "Referensi",
           "Nominal",
         ],
         ...report.expenses.map((item) => [
@@ -160,6 +168,7 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
           item.category,
           item.description,
           item.payment_method,
+          item.reference_number ?? "",
           item.amount,
         ]),
       ];
@@ -182,6 +191,31 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
         ]),
       ];
 
+      const creditRows: (string | number)[][] = [
+        ["Tanggal", "Penyewa", "Jenis", "Nominal", "Catatan"],
+        ...report.credit_entries.map((entry) => [
+          entry.transaction_date,
+          entry.tenant_name,
+          entry.refund_type === "CASH_REFUND"
+            ? "Refund kas"
+            : entry.refund_type === "CREDIT_ADJUSTMENT"
+              ? "Penyesuaian kredit"
+              : entry.entry_type,
+          entry.amount,
+          entry.notes ?? "",
+        ]),
+      ];
+
+      const adjustmentRows: (string | number)[][] = [
+        ["Tanggal", "Jenis", "Penyesuaian", "Alasan"],
+        ...report.invoice_adjustments.map((entry) => [
+          entry.adjustment_date,
+          entry.adjustment_type,
+          entry.amount,
+          entry.reason,
+        ]),
+      ];
+
       const sheets: [string, (string | number)[][]][] = [
         ["Ringkasan", summaryRows],
         ["Tren Bulanan", trendRows],
@@ -189,6 +223,8 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
         ["Pengeluaran", expenseRows],
         ["Metode Pembayaran", methodRows],
         ["Kategori Pengeluaran", categoryRows],
+        ["Kredit Non-tunai", creditRows],
+        ["Penyesuaian Invoice", adjustmentRows],
       ];
 
       sheets.forEach(([name, rows]) => {
@@ -234,6 +270,11 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
       key: "expenses",
       label: "Pengeluaran",
       count: report.expenses.length,
+    },
+    {
+      key: "credits",
+      label: "Kredit non-tunai",
+      count: report.credit_entries.length + report.invoice_adjustments.length,
     },
   ];
 
@@ -356,6 +397,13 @@ export default function ReportsPage({ initialData }: ReportsPageProps) {
 
             {activeTab === "expenses" && (
               <ExpenseReportTable data={report.expenses} />
+            )}
+
+            {activeTab === "credits" && (
+              <CreditSettlementReport
+                creditEntries={report.credit_entries}
+                invoiceAdjustments={report.invoice_adjustments}
+              />
             )}
           </>
         )}

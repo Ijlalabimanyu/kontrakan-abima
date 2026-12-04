@@ -22,7 +22,7 @@ export const roomSchema = z.object({
       "Harga sewa harus berupa angka positif dengan maksimal 2 desimal",
     ),
 
-  status: z.enum(["AVAILABLE", "MAINTENANCE"]),
+  status: z.enum(["AVAILABLE", "OCCUPIED", "MAINTENANCE"]),
 
   description: z.string().trim().max(1000, "Deskripsi maksimal 1000 karakter"),
 });

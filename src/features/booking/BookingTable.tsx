@@ -36,6 +36,7 @@ import BookingConvertModal from "./BookingConvertModal";
 interface BookingTableProps {
   bookings: BookingListModel[];
   rooms: BookingRoomOption[];
+  ownerToday: string;
 }
 
 const initialFilters: BookingFilterValues = {
@@ -59,7 +60,11 @@ function formatDate(value: string) {
   }).format(new Date(year, month - 1, day));
 }
 
-export default function BookingTable({ bookings, rooms }: BookingTableProps) {
+export default function BookingTable({
+  bookings,
+  rooms,
+  ownerToday,
+}: BookingTableProps) {
   const router = useRouter();
 
   const [filters, setFilters] = useState(initialFilters);
@@ -67,6 +72,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
   const [pageSize, setPageSize] = useState(10);
   const [selectedBooking, setSelectedBooking] =
     useState<BookingListModel | null>(null);
+  const [formSession, setFormSession] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -146,6 +152,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
 
   const handleAdd = () => {
     setSelectedBooking(null);
+    setFormSession((session) => session + 1);
     setFormOpen(true);
   };
 
@@ -154,6 +161,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
 
     setDetailOpen(false);
     setSelectedBooking(booking);
+    setFormSession((session) => session + 1);
     setFormOpen(true);
   };
 
@@ -556,15 +564,18 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
       </div>
 
       <BookingForm
+        key={`${formSession}-${selectedBooking?.id ?? "new-booking"}`}
         open={formOpen}
         booking={selectedBooking}
         rooms={rooms}
+        ownerToday={ownerToday}
         onClose={handleCloseForm}
         onSuccess={handleSuccess}
         onSubmit={handleBookingSubmit}
       />
 
       <BookingDetailModal
+        key={detailOpen ? selectedBooking?.id ?? "opening-detail" : "closed"}
         open={detailOpen}
         booking={selectedBooking}
         onClose={handleCloseDetail}
@@ -573,6 +584,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
       <BookingPaymentModal
         open={paymentOpen}
         booking={selectedBooking}
+        ownerToday={ownerToday}
         onClose={handleClosePayment}
         onSuccess={handleBookingActionSuccess}
         onSubmit={handlePaymentSubmit}
@@ -581,6 +593,7 @@ export default function BookingTable({ bookings, rooms }: BookingTableProps) {
       <BookingCancelModal
         open={cancelOpen}
         booking={selectedBooking}
+        ownerToday={ownerToday}
         onClose={handleCloseCancel}
         onSuccess={handleBookingActionSuccess}
         onSubmit={handleCancelSubmit}

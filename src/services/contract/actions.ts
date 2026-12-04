@@ -2,7 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import {
+  getDateInTimezone,
+  getOwnerTimezone,
+} from "@/lib/supabase/timezone";
 import { contractSchema } from "@/services/contract/schema";
+import { getContractById } from "@/services/contract/service";
+import type { ContractModel } from "@/services/contract/interface";
 
 export interface ContractActionState {
   success: boolean;
@@ -14,9 +20,29 @@ const initialState: ContractActionState = {
   message: "",
 };
 
+export async function getContractDetailAction(contractId: string): Promise<
+  | { success: true; data: ContractModel }
+  | { success: false; message: string }
+> {
+  try {
+    const data = await getContractById(contractId);
+    if (!data) {
+      return { success: false, message: "Kontrak tidak ditemukan." };
+    }
+
+    return { success: true, data };
+  } catch (error) {
+    console.error("getContractDetailAction error:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal memuat detail kontrak.",
+    };
+  }
+}
+
 async function getAuthenticatedUser() {
   const supabase = await createClient();
-
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -35,60 +61,18 @@ function validateContractData(formData: FormData) {
   });
 }
 
-async function validateRoomAndTenant(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  roomId: string,
-  tenantId: string,
-  ownerId: string,
-) {
-  const [roomResult, tenantResult] = await Promise.all([
-    supabase
-      .from("rooms")
-      .select("id, status")
-      .eq("id", roomId)
-      .eq("owner_id", ownerId)
-      .maybeSingle(),
-
-    supabase
-      .from("tenants")
-      .select("id")
-      .eq("id", tenantId)
-      .eq("owner_id", ownerId)
-      .maybeSingle(),
-  ]);
-
-  if (roomResult.error || tenantResult.error) {
-    return {
-      valid: false,
-      message: "Gagal memvalidasi data kamar dan penyewa",
-    };
-  }
-
-  if (!roomResult.data || !tenantResult.data) {
-    return {
-      valid: false,
-      message: "Kamar atau penyewa tidak ditemukan",
-    };
-  }
-
-  if (roomResult.data.status === "MAINTENANCE") {
-    return {
-      valid: false,
-      message: "Kamar sedang maintenance dan tidak dapat disewakan",
-    };
-  }
-
-  return {
-    valid: true,
-    message: "",
-  };
-}
-
 function revalidateContractPages() {
   revalidatePath("/contracts");
   revalidatePath("/rooms");
   revalidatePath("/tenants");
+  revalidatePath("/invoices");
+  revalidatePath("/finance");
   revalidatePath("/dashboard");
+  revalidatePath("/reports");
+}
+
+function getRpcErrorMessage(error: { message: string } | null) {
+  return error?.message ?? null;
 }
 
 export async function createContract(
@@ -102,7 +86,6 @@ export async function createContract(
   }
 
   const parsed = validateContractData(formData);
-
   if (!parsed.success) {
     return {
       ...initialState,
@@ -110,48 +93,22 @@ export async function createContract(
     };
   }
 
-  const validation = await validateRoomAndTenant(
-    supabase,
-    parsed.data.room_id,
-    parsed.data.tenant_id,
-    user.id,
-  );
-
-  if (!validation.valid) {
-    return { ...initialState, message: validation.message };
-  }
-
-  const { error } = await supabase.from("rental_contracts").insert({
-    owner_id: user.id,
-    room_id: parsed.data.room_id,
-    tenant_id: parsed.data.tenant_id,
-    start_date: parsed.data.start_date,
-    end_date: parsed.data.end_date || null,
-    monthly_price: Number(parsed.data.monthly_price),
-    payment_due_day: Number(parsed.data.payment_due_day),
-    status: "ACTIVE",
+  const { error } = await supabase.rpc("create_rental_contract", {
+    p_room_id: parsed.data.room_id,
+    p_tenant_id: parsed.data.tenant_id,
+    p_start_date: parsed.data.start_date,
+    p_end_date: parsed.data.end_date || null,
+    p_monthly_price: Number(parsed.data.monthly_price),
+    p_payment_due_day: Number(parsed.data.payment_due_day),
   });
 
-  if (error) {
-    if (error.code === "23505") {
-      return {
-        ...initialState,
-        message: "Kamar sudah memiliki kontrak aktif",
-      };
-    }
-
-    return {
-      ...initialState,
-      message: error.message,
-    };
+  const failure = getRpcErrorMessage(error);
+  if (failure) {
+    return { ...initialState, message: failure };
   }
 
   revalidateContractPages();
-
-  return {
-    success: true,
-    message: "Kontrak sewa berhasil dibuat",
-  };
+  return { success: true, message: "Kontrak sewa berhasil dibuat" };
 }
 
 export async function updateContract(
@@ -166,7 +123,6 @@ export async function updateContract(
 
   const contractId = String(formData.get("id") ?? "");
   const parsed = validateContractData(formData);
-
   if (!contractId || !parsed.success) {
     return {
       ...initialState,
@@ -176,100 +132,29 @@ export async function updateContract(
     };
   }
 
-  const { data: existing, error: findError } = await supabase
-    .from("rental_contracts")
-    .select("id, status, room_id")
-    .eq("id", contractId)
-    .eq("owner_id", user.id)
-    .maybeSingle();
+  const { error } = await supabase.rpc("update_rental_contract", {
+    p_contract_id: contractId,
+    p_room_id: parsed.data.room_id,
+    p_tenant_id: parsed.data.tenant_id,
+    p_start_date: parsed.data.start_date,
+    p_end_date: parsed.data.end_date || null,
+    p_monthly_price: Number(parsed.data.monthly_price),
+    p_payment_due_day: Number(parsed.data.payment_due_day),
+  });
 
-  if (findError || !existing) {
-    return {
-      ...initialState,
-      message: "Kontrak tidak ditemukan",
-    };
-  }
-
-  if (existing.status !== "ACTIVE") {
-    return {
-      ...initialState,
-      message: "Kontrak yang sudah selesai atau dibatalkan tidak dapat diedit",
-    };
-  }
-
-  const validation = await validateRoomAndTenant(
-    supabase,
-    parsed.data.room_id,
-    parsed.data.tenant_id,
-    user.id,
-  );
-
-  if (!validation.valid) {
-    return { ...initialState, message: validation.message };
-  }
-
-  const { data: conflictingContract, error: conflictError } = await supabase
-    .from("rental_contracts")
-    .select("id")
-    .eq("room_id", parsed.data.room_id)
-    .eq("owner_id", user.id)
-    .eq("status", "ACTIVE")
-    .neq("id", contractId)
-    .maybeSingle();
-
-  if (conflictError) {
-    return {
-      ...initialState,
-      message: "Gagal memeriksa ketersediaan kamar",
-    };
-  }
-
-  if (conflictingContract) {
-    return {
-      ...initialState,
-      message: "Kamar sudah memiliki kontrak aktif",
-    };
-  }
-
-  const { error } = await supabase
-    .from("rental_contracts")
-    .update({
-      room_id: parsed.data.room_id,
-      tenant_id: parsed.data.tenant_id,
-      start_date: parsed.data.start_date,
-      end_date: parsed.data.end_date || null,
-      monthly_price: Number(parsed.data.monthly_price),
-      payment_due_day: Number(parsed.data.payment_due_day),
-    })
-    .eq("id", contractId)
-    .eq("owner_id", user.id)
-    .eq("status", "ACTIVE");
-
-  if (error) {
-    if (error.code === "23505") {
-      return {
-        ...initialState,
-        message: "Kamar sudah memiliki kontrak aktif",
-      };
-    }
-
-    return {
-      ...initialState,
-      message: error.message,
-    };
+  const failure = getRpcErrorMessage(error);
+  if (failure) {
+    return { ...initialState, message: failure };
   }
 
   revalidateContractPages();
-
-  return {
-    success: true,
-    message: "Kontrak berhasil diperbarui",
-  };
+  return { success: true, message: "Kontrak berhasil diperbarui" };
 }
 
-async function updateContractStatus(
+export async function terminateContract(
   contractId: string,
-  status: "COMPLETED" | "CANCELLED",
+  effectiveDate: string,
+  reason = "",
 ): Promise<ContractActionState> {
   const { supabase, user } = await getAuthenticatedUser();
 
@@ -277,49 +162,59 @@ async function updateContractStatus(
     return { ...initialState, message: "Unauthorized" };
   }
 
-  if (!contractId) {
-    return {
-      ...initialState,
-      message: "ID kontrak tidak valid",
-    };
+  if (!contractId || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) {
+    return { ...initialState, message: "ID atau tanggal terminasi tidak valid" };
   }
 
-  const { data, error } = await supabase
-    .from("rental_contracts")
-    .update({ status })
-    .eq("id", contractId)
-    .eq("owner_id", user.id)
-    .eq("status", "ACTIVE")
-    .select("id")
-    .maybeSingle();
+  const { error } = await supabase.rpc("terminate_rental_contract", {
+    p_contract_id: contractId,
+    p_effective_date: effectiveDate,
+    p_reason: reason || null,
+  });
 
-  if (error || !data) {
-    return {
-      ...initialState,
-      message:
-        error?.message ?? "Kontrak tidak ditemukan atau sudah tidak aktif",
-    };
+  const failure = getRpcErrorMessage(error);
+  if (failure) {
+    return { ...initialState, message: failure };
   }
 
   revalidateContractPages();
-
-  return {
-    success: true,
-    message:
-      status === "COMPLETED"
-        ? "Kontrak berhasil diselesaikan"
-        : "Kontrak berhasil dibatalkan",
-  };
+  return { success: true, message: "Kontrak berhasil diakhiri" };
 }
 
 export async function completeContract(
   contractId: string,
+  effectiveDate?: string,
+  reason = "",
 ): Promise<ContractActionState> {
-  return updateContractStatus(contractId, "COMPLETED");
+  const timezone = await getOwnerTimezone();
+  const date =
+    effectiveDate ?? getDateInTimezone(new Date(), timezone);
+
+  return terminateContract(contractId, date, reason);
 }
 
 export async function cancelContract(
   contractId: string,
 ): Promise<ContractActionState> {
-  return updateContractStatus(contractId, "CANCELLED");
+  const { supabase, user } = await getAuthenticatedUser();
+
+  if (!user) {
+    return { ...initialState, message: "Unauthorized" };
+  }
+  if (!contractId) {
+    return { ...initialState, message: "ID kontrak tidak valid" };
+  }
+
+  const { error } = await supabase.rpc("cancel_rental_contract", {
+    p_contract_id: contractId,
+    p_reason: null,
+  });
+
+  const failure = getRpcErrorMessage(error);
+  if (failure) {
+    return { ...initialState, message: failure };
+  }
+
+  revalidateContractPages();
+  return { success: true, message: "Kontrak berhasil dibatalkan" };
 }

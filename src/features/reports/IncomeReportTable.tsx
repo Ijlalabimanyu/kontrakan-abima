@@ -53,11 +53,12 @@ export default function IncomeReportTable({ data }: IncomeReportTableProps) {
       render: (value: string) => dayjs(value).format("DD/MM/YYYY"),
     },
     {
-      title: "No. Invoice",
+      title: "Invoice / Booking",
       dataIndex: "invoice_number",
       key: "invoice_number",
       width: 180,
-      render: (value: string | null) => value ?? "-",
+      render: (_, record) =>
+        record.invoice_number ?? record.booking_number ?? "-",
     },
     {
       title: "Penyewa",

@@ -27,6 +27,7 @@ interface MaintenanceTableProps {
   data: MaintenanceModel[];
   properties: MaintenancePropertyOption[];
   rooms: MaintenanceRoomOption[];
+  ownerToday: string;
 }
 
 const initialFilters: MaintenanceFilterValues = {
@@ -51,6 +52,7 @@ export default function MaintenanceTable({
   data,
   properties,
   rooms,
+  ownerToday,
 }: MaintenanceTableProps) {
   const router = useRouter();
   const [messageApi, contextHolder] = message.useMessage();
@@ -428,6 +430,7 @@ export default function MaintenanceTable({
       <CompleteMaintenanceModal
         open={completeOpen}
         maintenance={selectedMaintenance}
+        ownerToday={ownerToday}
         onClose={() => {
           setCompleteOpen(false);
           setSelectedMaintenance(null);

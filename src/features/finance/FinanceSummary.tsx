@@ -103,6 +103,20 @@ export default function FinanceSummary({
       icon: FileText,
       iconClass: "bg-violet-50 text-violet-700",
     },
+    {
+      title: "Kredit Diterapkan",
+      value: formatCurrency(summary.credit_applied_this_month),
+      description: `${periodLabel} · bukan penerimaan kas`,
+      icon: Wallet,
+      iconClass: "bg-violet-50 text-violet-700",
+    },
+    {
+      title: "Saldo Kredit Penyewa",
+      value: formatCurrency(summary.total_credit_balance),
+      description: "Saldo kredit lintas kontrak",
+      icon: FileText,
+      iconClass: "bg-blue-50 text-blue-700",
+    },
   ];
 
   return (

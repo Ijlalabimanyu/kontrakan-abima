@@ -12,7 +12,7 @@ export async function getRooms(): Promise<RoomModel[]> {
     throw new Error("Unauthorized");
   }
 
-  const [roomsResult, propertiesResult, contractsResult] = await Promise.all([
+  const [roomsResult, propertiesResult] = await Promise.all([
     supabase
       .from("rooms")
       .select("*")
@@ -20,12 +20,6 @@ export async function getRooms(): Promise<RoomModel[]> {
       .order("created_at", { ascending: false }),
 
     supabase.from("properties").select("id, name").eq("owner_id", user.id),
-
-    supabase
-      .from("rental_contracts")
-      .select("room_id")
-      .eq("owner_id", user.id)
-      .eq("status", "ACTIVE"),
   ]);
 
   if (roomsResult.error) {
@@ -36,14 +30,6 @@ export async function getRooms(): Promise<RoomModel[]> {
     throw new Error(propertiesResult.error.message);
   }
 
-  if (contractsResult.error) {
-    throw new Error(contractsResult.error.message);
-  }
-
-  const occupiedRoomIds = new Set(
-    (contractsResult.data ?? []).map((contract) => contract.room_id),
-  );
-
   const propertyMap = new Map(
     (propertiesResult.data ?? []).map((property) => [
       property.id,
@@ -51,18 +37,8 @@ export async function getRooms(): Promise<RoomModel[]> {
     ]),
   );
 
-  return (roomsResult.data ?? []).map((room) => {
-    const effectiveStatus: RoomModel["status"] =
-      room.status === "MAINTENANCE"
-        ? "MAINTENANCE"
-        : occupiedRoomIds.has(room.id)
-          ? "OCCUPIED"
-          : "AVAILABLE";
-
-    return {
-      ...room,
-      status: effectiveStatus,
-      property_name: propertyMap.get(room.property_id) ?? "-",
-    };
-  }) as RoomModel[];
+  return (roomsResult.data ?? []).map((room) => ({
+    ...room,
+    property_name: propertyMap.get(room.property_id) ?? "-",
+  })) as RoomModel[];
 }

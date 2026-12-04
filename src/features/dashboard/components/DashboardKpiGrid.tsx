@@ -77,6 +77,13 @@ export default function DashboardKpiGrid({ kpi }: DashboardKpiGridProps) {
       description: <Badge tone="success">Aktual</Badge>,
     },
     {
+      title: "Kredit Diterapkan",
+      value: formatCompactCurrency(kpi.credit_applied_this_month),
+      icon: <WalletOutlined />,
+      iconTone: "brand" as const,
+      description: <Badge tone="brand">Non-tunai</Badge>,
+    },
+    {
       title: "Pengeluaran Bulan Ini",
       value: formatCompactCurrency(kpi.expenses_this_month),
       icon: <DollarOutlined />,

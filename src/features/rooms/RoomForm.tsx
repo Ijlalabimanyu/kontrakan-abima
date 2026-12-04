@@ -44,13 +44,12 @@ const RoomFormContent = ({
   const [form] = Form.useForm<RoomFormValues>();
   const [isPending, startTransition] = useTransition();
   const [messageApi, contextHolder] = message.useMessage();
-  const isOccupied = room?.status === "OCCUPIED";
 
   const initialValues: RoomFormValues = {
-    property_id: room?.property_id ?? properties[0]?.id ?? "",
+    property_id: room?.property_id ?? "",
     room_number: room?.room_number ?? "",
     monthly_price: room?.monthly_price ?? 0,
-    status: room?.status === "MAINTENANCE" ? "MAINTENANCE" : "AVAILABLE",
+    status: room?.status ?? "AVAILABLE",
     description: room?.description ?? "",
   };
 
@@ -189,55 +188,25 @@ const RoomFormContent = ({
         </Form.Item>
 
         {/* Room Status */}
-        {isOccupied ? (
-          <>
-            {/*
-              Hidden value tetap dikirim agar sesuai dengan RoomFormValues
-              dan roomSchema. Server action mengabaikannya untuk kamar
-              yang masih occupied atau mempunyai kontrak aktif.
-            */}
-            <Form.Item name="status" hidden>
-              <Input />
-            </Form.Item>
-
-            <div className="mb-5 rounded-lg border border-info/20 bg-info-soft p-3">
-              <p className="text-sm font-semibold text-info">
-                Kamar Sedang Terisi
-              </p>
-
-              <p className="mt-1 text-xs leading-5 text-muted">
-                Status kamar dikelola berdasarkan kontrak aktif. Kamu tetap
-                dapat mengubah informasi kamar tanpa mengubah status
-                okupansinya.
-              </p>
-            </div>
-          </>
-        ) : (
-          <Form.Item
-            name="status"
-            label="Status Kamar"
-            rules={[
-              {
-                required: true,
-                message: "Pilih status kamar.",
-              },
+        <Form.Item
+          name="status"
+          label="Status Kamar"
+          rules={[
+            {
+              required: true,
+              message: "Pilih status kamar.",
+            },
+          ]}
+        >
+          <Select
+            placeholder="Pilih status kamar"
+            options={[
+              { label: "Tersedia", value: "AVAILABLE" },
+              { label: "Terisi", value: "OCCUPIED" },
+              { label: "Maintenance", value: "MAINTENANCE" },
             ]}
-          >
-            <Select
-              placeholder="Pilih status kamar"
-              options={[
-                {
-                  label: "Tersedia",
-                  value: "AVAILABLE",
-                },
-                {
-                  label: "Maintenance",
-                  value: "MAINTENANCE",
-                },
-              ]}
-            />
-          </Form.Item>
-        )}
+          />
+        </Form.Item>
 
         {/* Description */}
         <Form.Item

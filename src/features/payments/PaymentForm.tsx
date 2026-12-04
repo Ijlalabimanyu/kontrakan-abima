@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Form, message } from "antd";
 import type { UploadFile } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
@@ -14,7 +14,11 @@ import {
   Select,
   TextArea,
 } from "@/components/ui";
-import { createPayment, uploadPaymentProof } from "@/services/payments/actions";
+import {
+  applyTenantCredit,
+  createPayment,
+  uploadPaymentProof,
+} from "@/services/payments/actions";
 import type {
   PaymentFormValues,
   PaymentInvoiceOption,
@@ -26,6 +30,7 @@ import { CurrencyFormatter } from "@/lib/utils";
 interface PaymentFormProps {
   open: boolean;
   invoices: PaymentInvoiceOption[];
+  ownerToday: string;
   onClose: () => void;
 }
 
@@ -37,10 +42,12 @@ interface FormValues {
   reference_number?: string;
   notes?: string;
   proof_file?: UploadFile[];
+  credit_amount?: number;
 }
 
 interface PaymentFormContentProps {
   invoices: PaymentInvoiceOption[];
+  ownerToday: string;
   loading: boolean;
   onLoadingChange: (loading: boolean) => void;
   onClose: () => void;
@@ -49,6 +56,7 @@ interface PaymentFormContentProps {
 
 function PaymentFormContent({
   invoices,
+  ownerToday,
   loading,
   onLoadingChange,
   onClose,
@@ -56,6 +64,9 @@ function PaymentFormContent({
 }: PaymentFormContentProps) {
   const [form] = Form.useForm<FormValues>();
   const [messageApi, contextHolder] = message.useMessage();
+  const creditIdempotencyKey = useRef<string | null>(null);
+  const paymentIdempotencyKey = useRef<string | null>(null);
+  const uploadedProofPath = useRef<string | null>(null);
 
   const router = useRouter();
 
@@ -65,17 +76,62 @@ function PaymentFormContent({
     (invoice) => invoice.id === selectedInvoiceId,
   );
 
+  const handleApplyCredit = async () => {
+    if (!selectedInvoice) {
+      messageApi.error("Pilih invoice terlebih dahulu.");
+      return;
+    }
+
+    const amount = form.getFieldValue("credit_amount");
+    if (typeof amount !== "number" || amount <= 0) {
+      messageApi.error("Masukkan nominal kredit yang akan diterapkan.");
+      return;
+    }
+
+    creditIdempotencyKey.current ??= crypto.randomUUID();
+    onLoadingChange(true);
+
+    try {
+      const result = await applyTenantCredit(
+        selectedInvoice.id,
+        amount,
+        creditIdempotencyKey.current,
+        "Penerapan kredit melalui formulir pembayaran",
+      );
+
+      if (!result.success) {
+        messageApi.error(result.message);
+        return;
+      }
+
+      messageApi.success(result.message);
+      form.resetFields();
+      creditIdempotencyKey.current = null;
+      onSuccess();
+      router.refresh();
+    } catch (error) {
+      console.error("Apply tenant credit error:", error);
+      messageApi.error("Gagal menerapkan kredit penyewa.");
+    } finally {
+      onLoadingChange(false);
+    }
+  };
+
   const handleSubmit = async (values: FormValues) => {
     onLoadingChange(true);
 
     try {
-      let proofPath: string | null = null;
+      const idempotencyKey =
+        paymentIdempotencyKey.current ?? crypto.randomUUID();
+      paymentIdempotencyKey.current = idempotencyKey;
+      let proofPath = uploadedProofPath.current;
       const selectedFile = values.proof_file?.[0]?.originFileObj;
 
-      if (selectedFile) {
+      if (selectedFile && !proofPath) {
         const uploadResult = await uploadPaymentProof(
           values.invoice_id,
           selectedFile,
+          idempotencyKey,
         );
 
         if (!uploadResult.success || !uploadResult.path) {
@@ -84,6 +140,7 @@ function PaymentFormContent({
         }
 
         proofPath = uploadResult.path;
+        uploadedProofPath.current = proofPath;
       }
 
       const payload: PaymentFormValues = {
@@ -95,15 +152,20 @@ function PaymentFormContent({
         notes: values.notes?.trim(),
       };
 
-      const response = await createPayment(payload, proofPath);
+      const response = await createPayment(payload, idempotencyKey, proofPath);
 
       if (!response.success) {
+        if (response.proofRetained === false) {
+          uploadedProofPath.current = null;
+        }
         messageApi.error(response.message);
         return;
       }
 
       messageApi.success(response.message);
       form.resetFields();
+      paymentIdempotencyKey.current = null;
+      uploadedProofPath.current = null;
       onSuccess();
       router.refresh();
     } catch (error) {
@@ -123,17 +185,34 @@ function PaymentFormContent({
         layout="vertical"
         onFinish={handleSubmit}
         initialValues={{
-          payment_date: dayjs(),
+          payment_date: dayjs(ownerToday),
           payment_method: "TRANSFER",
         }}
         onValuesChange={(changedValues) => {
-          if (!("invoice_id" in changedValues)) return;
-
-          const invoice = invoices.find(
-            (item) => item.id === changedValues.invoice_id,
-          );
-
-          form.setFieldValue("amount", invoice?.remaining_amount ?? undefined);
+          paymentIdempotencyKey.current = null;
+          uploadedProofPath.current = null;
+          if ("invoice_id" in changedValues) {
+            const invoice = invoices.find(
+              (item) => item.id === changedValues.invoice_id,
+            );
+            form.setFieldValue(
+              "amount",
+              invoice?.remaining_amount ?? undefined,
+            );
+            form.setFieldValue(
+              "credit_amount",
+              invoice
+                ? Math.min(
+                    invoice.available_credit,
+                    invoice.remaining_amount,
+                  ) || undefined
+                : undefined,
+            );
+            creditIdempotencyKey.current = null;
+          }
+          if ("credit_amount" in changedValues) {
+            creditIdempotencyKey.current = null;
+          }
         }}
         requiredMark="optional"
         disabled={loading}
@@ -176,9 +255,18 @@ function PaymentFormContent({
                 </div>
 
                 <div>
-                  Sudah dibayar:{" "}
+                  Kas diterima:{" "}
                   <strong>
                     {CurrencyFormatter.format(selectedInvoice.paid_amount)}
+                  </strong>
+                </div>
+
+                <div>
+                  Kredit diterapkan:{" "}
+                  <strong>
+                    {CurrencyFormatter.format(
+                      selectedInvoice.credit_applied_amount,
+                    )}
                   </strong>
                 </div>
 
@@ -186,6 +274,12 @@ function PaymentFormContent({
                   Sisa tagihan:{" "}
                   <strong>
                     {CurrencyFormatter.format(selectedInvoice.remaining_amount)}
+                  </strong>
+                </div>
+                <div>
+                  Saldo kredit tersedia:{" "}
+                  <strong>
+                    {CurrencyFormatter.format(selectedInvoice.available_credit)}
                   </strong>
                 </div>
               </div>
@@ -249,6 +343,84 @@ function PaymentFormContent({
             }}
           />
         </Form.Item>
+
+        {selectedInvoice && selectedInvoice.available_credit > 0 && (
+          <div className="rounded-xl border border-[#E6E3D9] p-4">
+            <Form.Item
+              name="credit_amount"
+              label="Kredit yang Diterapkan (Non-tunai)"
+              rules={[
+                {
+                  type: "number",
+                  min: 0.01,
+                  message: "Nominal kredit harus lebih dari 0",
+                },
+                {
+                  validator: async (_, value: number | undefined) => {
+                    if (
+                      value != null &&
+                      selectedInvoice &&
+                      value >
+                        Math.min(
+                          selectedInvoice.available_credit,
+                          selectedInvoice.remaining_amount,
+                        )
+                    ) {
+                      throw new Error(
+                        "Kredit melebihi saldo tersedia atau sisa invoice",
+                      );
+                    }
+                  },
+                },
+              ]}
+            >
+              <NumberInput
+                className="w-full!"
+                min={0.01}
+                max={Math.min(
+                  selectedInvoice.available_credit,
+                  selectedInvoice.remaining_amount,
+                )}
+                precision={2}
+                placeholder="Masukkan nominal kredit"
+                formatter={(value) => {
+                  if (value == null) return "";
+                  const [integer, decimal] = String(value).split(".");
+                  const formattedInteger = integer.replace(
+                    /\B(?=(\d{3})+(?!\d))/g,
+                    ".",
+                  );
+                  return `Rp ${formattedInteger}${decimal ? `,${decimal}` : ""}`;
+                }}
+                parser={(value) => {
+                  const normalized = (value ?? "")
+                    .replace(/[^\d,.]/g, "")
+                    .replace(/\./g, "")
+                    .replace(",", ".");
+                  const parsed = Number(normalized);
+                  return Number.isFinite(parsed) ? parsed : 0;
+                }}
+              />
+            </Form.Item>
+            <p className="mb-3 text-xs text-[#68756D]">
+              Penerapan kredit mengurangi piutang tetapi tidak dicatat sebagai
+              penerimaan kas.
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                void form
+                  .validateFields(["credit_amount"])
+                  .then(() => handleApplyCredit())
+                  .catch(() => undefined);
+              }}
+              loading={loading}
+              block
+            >
+              Terapkan Kredit
+            </Button>
+          </div>
+        )}
 
         <Form.Item
           name="payment_date"
@@ -339,6 +511,7 @@ function PaymentFormContent({
 export default function PaymentForm({
   open,
   invoices,
+  ownerToday,
   onClose,
 }: PaymentFormProps) {
   const [loading, setLoading] = useState(false);
@@ -386,6 +559,7 @@ export default function PaymentForm({
         <PaymentFormContent
           key="new-payment"
           invoices={invoices}
+          ownerToday={ownerToday}
           loading={loading}
           onLoadingChange={setLoading}
           onClose={handleClose}

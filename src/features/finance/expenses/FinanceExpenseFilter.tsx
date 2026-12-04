@@ -8,7 +8,10 @@ import type {
   ExpensePaymentMethod,
 } from "@/services/expenses/interface";
 
-type FinanceExpenseCategory = ExpenseCategory | "BOOKING_REFUND";
+type FinanceExpenseCategory =
+  | ExpenseCategory
+  | "BOOKING_REFUND"
+  | "CREDIT_REFUND";
 
 export interface ExpenseFilters {
   search: string;
@@ -39,6 +42,7 @@ const categoryLabels: Record<FinanceExpenseCategory, string> = {
   TAX: "Pajak",
   OTHER: "Lainnya",
   BOOKING_REFUND: "Refund Booking",
+  CREDIT_REFUND: "Refund Kredit Tunai",
 };
 
 const paymentMethodLabels: Record<ExpensePaymentMethod, string> = {

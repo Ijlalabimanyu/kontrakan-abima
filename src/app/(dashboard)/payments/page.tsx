@@ -3,14 +3,20 @@ import { connection } from "next/server";
 import PaymentTable from "@/features/payments/PaymentTable";
 import PaymentsLoading from "@/features/payments/PaymentLoading";
 import { getPayableInvoices, getPayments } from "@/services/payments/service";
+import {
+  getDateInTimezone,
+  getOwnerTimezone,
+} from "@/lib/supabase/timezone";
 
 async function PaymentsContent() {
   await connection();
 
-  const [payments, payableInvoices] = await Promise.all([
+  const [payments, payableInvoices, timezone] = await Promise.all([
     getPayments(),
     getPayableInvoices(),
+    getOwnerTimezone(),
   ]);
+  const ownerToday = getDateInTimezone(new Date(), timezone);
 
   return (
     <div className="space-y-6">
@@ -24,7 +30,11 @@ async function PaymentsContent() {
         </p>
       </div>
 
-      <PaymentTable payments={payments} payableInvoices={payableInvoices} />
+      <PaymentTable
+        payments={payments}
+        payableInvoices={payableInvoices}
+        ownerToday={ownerToday}
+      />
     </div>
   );
 }

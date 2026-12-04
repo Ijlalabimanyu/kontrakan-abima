@@ -1,7 +1,12 @@
 "use client";
 
 import dayjs from "dayjs";
-import { Eye, Pencil, CheckCircle2, XCircle } from "lucide-react";
+import {
+  Eye,
+  Pencil,
+  CheckCircle2,
+  XCircle,
+} from "lucide-react";
 import { Popconfirm } from "antd";
 import { ContractModel } from "@/services/contract/interface";
 import ContractStatusBadge from "./ContractStatusBadge";

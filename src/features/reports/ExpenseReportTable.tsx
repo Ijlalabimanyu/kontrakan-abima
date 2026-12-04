@@ -78,6 +78,13 @@ export default function ExpenseReportTable({ data }: ExpenseReportTableProps) {
       ),
     },
     {
+      title: "Referensi",
+      dataIndex: "reference_number",
+      key: "reference_number",
+      width: 160,
+      render: (value: string | null) => value ?? "-",
+    },
+    {
       title: "Nominal",
       dataIndex: "amount",
       key: "amount",

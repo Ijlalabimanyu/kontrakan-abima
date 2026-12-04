@@ -91,6 +91,13 @@ function ReceivableItem({
           Jatuh tempo {formatDashboardDate(invoice.due_date, timezone)}
         </p>
 
+        {invoice.credit_applied_amount > 0 && (
+          <p className="text-xs text-muted">
+            Kredit non-tunai diterapkan{" "}
+            {formatDashboardCurrency(invoice.credit_applied_amount)}
+          </p>
+        )}
+
         {invoice.days_overdue > 0 && (
           <p className="text-xs font-medium text-danger">
             Terlambat {invoice.days_overdue} hari

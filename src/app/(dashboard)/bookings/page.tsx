@@ -3,13 +3,15 @@ import { connection } from "next/server";
 import { getBookingRooms, getBookingList } from "@/services/booking/service";
 import BookingTable from "@/features/booking/BookingTable";
 import BookingsLoading from "@/features/booking/BookingLoading";
+import { getOwnerToday } from "@/lib/supabase/timezone";
 
 async function BookingsContent() {
   await connection();
 
-  const [bookings, rooms] = await Promise.all([
+  const [bookings, rooms, ownerToday] = await Promise.all([
     getBookingList(),
     getBookingRooms(),
+    getOwnerToday(),
   ]);
 
   return (
@@ -25,7 +27,7 @@ async function BookingsContent() {
         </p>
       </div>
 
-      <BookingTable bookings={bookings} rooms={rooms} />
+      <BookingTable bookings={bookings} rooms={rooms} ownerToday={ownerToday} />
     </div>
   );
 }

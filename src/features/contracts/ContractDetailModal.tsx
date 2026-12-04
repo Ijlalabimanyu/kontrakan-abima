@@ -1,11 +1,13 @@
 "use client";
 
-import { Descriptions } from "antd";
+import { useEffect, useState } from "react";
+import { Alert, Descriptions, Spin } from "antd";
 import dayjs from "dayjs";
-import { ContractModel } from "@/services/contract/interface";
-import ContractStatusBadge from "./ContractStatusBadge";
 import { Button, Modal } from "@/components/ui";
 import { CurrencyFormatter } from "@/lib/utils";
+import { getContractDetailAction } from "@/services/contract/actions";
+import type { ContractModel } from "@/services/contract/interface";
+import ContractStatusBadge from "./ContractStatusBadge";
 
 interface ContractDetailModalProps {
   open: boolean;
@@ -18,53 +20,132 @@ export default function ContractDetailModal({
   contract,
   onClose,
 }: ContractDetailModalProps) {
+  const [detail, setDetail] = useState<ContractModel | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const contractId = contract?.id;
+
+  useEffect(() => {
+    if (!open || !contractId) return;
+
+    let cancelled = false;
+    let loadingTimeout: ReturnType<typeof setTimeout> | undefined;
+    const loadingStartedAt = Date.now();
+    setLoading(true);
+    setDetail(null);
+    setError(null);
+
+    void getContractDetailAction(contractId)
+      .then((result) => {
+        if (cancelled) return;
+        if (!result.success) {
+          setError(result.message);
+          return;
+        }
+
+        setDetail(result.data);
+      })
+      .catch((loadError: unknown) => {
+        if (cancelled) return;
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Gagal memuat detail kontrak.",
+        );
+      })
+      .finally(() => {
+        if (cancelled) return;
+
+        const remainingLoadingTime = Math.max(
+          0,
+          300 - (Date.now() - loadingStartedAt),
+        );
+        loadingTimeout = setTimeout(() => {
+          if (!cancelled) setLoading(false);
+        }, remainingLoadingTime);
+      });
+
+    return () => {
+      cancelled = true;
+      if (loadingTimeout) clearTimeout(loadingTimeout);
+    };
+  }, [open, contractId, retry]);
+
   return (
     <Modal
       title="Detail Kontrak"
       open={open}
       onCancel={onClose}
       width={600}
-      footer={false}
+      footer={null}
+      destroyOnHidden
     >
-      {contract && (
+      {loading ? (
+        <div
+          className="flex min-h-56 items-center justify-center gap-3"
+          role="status"
+          aria-live="polite"
+        >
+          <Spin size="large" />
+          <span>Memuat detail kontrak...</span>
+        </div>
+      ) : error ? (
+        <div className="space-y-4">
+          <Alert
+            type="error"
+            showIcon
+            message="Gagal memuat detail kontrak"
+            description={error}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Tutup
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setLoading(true);
+                setDetail(null);
+                setError(null);
+                setRetry((value) => value + 1);
+              }}
+            >
+              Coba lagi
+            </Button>
+          </div>
+        </div>
+      ) : detail ? (
         <>
           <Descriptions bordered column={1} size="small">
             <Descriptions.Item label="Nama Penyewa">
-              {contract.tenant_name}
+              {detail.tenant_name}
             </Descriptions.Item>
-
             <Descriptions.Item label="Nomor Telepon">
-              {contract.tenant_phone || "-"}
+              {detail.tenant_phone || "-"}
             </Descriptions.Item>
-
             <Descriptions.Item label="Properti">
-              {contract.property_name}
+              {detail.property_name}
             </Descriptions.Item>
-
             <Descriptions.Item label="Nomor Kamar">
-              {contract.room_number}
+              {detail.room_number}
             </Descriptions.Item>
-
             <Descriptions.Item label="Tanggal Mulai">
-              {dayjs(contract.start_date).format("DD MMMM YYYY")}
+              {dayjs(detail.start_date).format("DD MMMM YYYY")}
             </Descriptions.Item>
-
             <Descriptions.Item label="Tanggal Akhir">
-              {contract.end_date
-                ? dayjs(contract.end_date).format("DD MMMM YYYY")
+              {detail.end_date
+                ? dayjs(detail.end_date).format("DD MMMM YYYY")
                 : "Tidak ditentukan"}
             </Descriptions.Item>
-
             <Descriptions.Item label="Harga Sewa / Bulan">
-              {CurrencyFormatter.format(contract.monthly_price)}
+              {CurrencyFormatter.format(detail.monthly_price)}
             </Descriptions.Item>
-
             <Descriptions.Item label="Tanggal Jatuh Tempo">
-              Setiap tanggal {contract.payment_due_day}
+              Setiap tanggal {detail.payment_due_day}
             </Descriptions.Item>
-
             <Descriptions.Item label="Status">
-              <ContractStatusBadge status={contract.status} />
+              <ContractStatusBadge status={detail.status} />
             </Descriptions.Item>
           </Descriptions>
 
@@ -74,7 +155,7 @@ export default function ContractDetailModal({
             </Button>
           </div>
         </>
-      )}
+      ) : null}
     </Modal>
   );
 }

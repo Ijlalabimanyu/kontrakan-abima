@@ -325,6 +325,27 @@ body {
   color: var(--ka-text-secondary);
 }
 
+.ka-data-table-updating .ant-table-tbody {
+  animation: ka-table-data-refresh 180ms ease-out;
+}
+
+@keyframes ka-table-data-refresh {
+  from {
+    opacity: 0.72;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ka-data-table-updating .ant-table-tbody {
+    animation: none;
+  }
+}
+
 /* =========================================
    MODAL SCROLLBAR - HIDDEN
 ========================================= */
